@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Crown,
   Gamepad2,
   MapPin,
   MessageSquare,
@@ -27,7 +26,6 @@ interface NpcProfileModalProps {
   onQuickInteract: (npc: NpcStudent, promptText: string, replyText: string) => void;
   onWalkToSpot: (pos: Point2D, announceText: string) => void;
   onOpenUno: () => void;
-  onOpenChess: () => void;
   onOpenSafety: (npc: NpcStudent) => void;
   onClose: () => void;
 }
@@ -53,11 +51,6 @@ const QUICK_REPLIES: Array<{
     replyByGoal: () => `จัดไป! โต๊ะ UNO ฝั่งซ้ายกำลังรอคนครบ 4 คนอยู่เลย 🃏`,
   },
   {
-    id: 'chess',
-    label: 'ชวนเล่นหมากรุก ♟️',
-    replyByGoal: () => `รับคำท้า! กดเปิดกระดานหมากรุก 8×8 มาดวลกันได้เลย ♟️`,
-  },
-  {
     id: 'cafe',
     label: 'ชวนไปคาเฟ่ท่าโพธิ์ ☕',
     replyByGoal: () => `ไปด้วยสิ! แวะรับคูปองส่วนลดที่บูธท่าโพธิ์ก่อนนะ ☕`,
@@ -71,7 +64,6 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
   onQuickInteract,
   onWalkToSpot,
   onOpenUno,
-  onOpenChess,
   onOpenSafety,
   onClose,
 }) => {
@@ -110,7 +102,7 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
         <button
           type="button"
           onClick={() => onOpenSafety(npc)}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-[20px] border border-rose-200 bg-rose-50 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
         >
           <ShieldAlert className="h-4 w-4" />
           <span className="hidden sm:inline">รายงาน / บล็อก / ปิดเสียง</span>
@@ -122,9 +114,9 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-[175px_minmax(0,1fr)]">
           {/* Portrait */}
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-sky-50 to-amber-50 p-3">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-white bg-gradient-to-b from-sky-50 to-amber-50 p-3">
             <AvatarCanvas config={resolvedConfig} size={150} />
-            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-teal-600 px-3 py-0.5 text-xs font-extrabold text-white">
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#d26488] px-3 py-0.5 text-xs font-extrabold text-white">
               <Sparkles className="h-3.5 w-3.5" />
               เข้ากันได้ {compat.percent}%
             </span>
@@ -138,7 +130,7 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
                   {npc.faculty} · {npc.year}
                 </span>
                 {compat.sameFaculty && (
-                  <span className="rounded-lg bg-teal-100 px-2 py-0.5 text-xs font-bold text-teal-800">
+                  <span className="rounded-lg bg-[#e4f2e7] px-2 py-0.5 text-xs font-bold text-teal-800">
                     คณะเดียวกัน!
                   </span>
                 )}
@@ -150,7 +142,7 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
               </p>
 
               <div>
-                <p className="mb-1 text-xs font-bold text-slate-700">ความสนใจ:</p>
+                <p className="mb-1 text-xs font-bold text-[#655a5a]">ความสนใจ:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {npc.hobbies.map((hobby) => {
                     const isMatch = compat.matchedHobbies.includes(hobby);
@@ -159,8 +151,8 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
                         key={hobby}
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                           isMatch
-                            ? 'bg-teal-600 text-white'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-[#d26488] text-white'
+                            : 'bg-slate-100 text-[#655a5a]'
                         }`}
                       >
                         {isMatch ? `✓ ${hobby}` : hobby}
@@ -172,19 +164,19 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
             </div>
 
             {/* Live NPC Reply Box */}
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3">
+            <div className="rounded-2xl border border-amber-200 bg-[#fffaf2]/80 p-3">
               <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-orange-700">
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>{npc.nickname} ตอบกลับ:</span>
               </div>
-              <p className="text-xs font-semibold text-slate-800 sm:text-sm">“{npcReply}”</p>
+              <p className="text-xs font-semibold text-[#50484b] sm:text-sm">“{npcReply}”</p>
             </div>
           </div>
         </div>
 
         {/* Quick Interaction Buttons */}
         <div>
-          <p className="mb-2 text-xs font-bold text-slate-800">
+          <p className="mb-2 text-xs font-bold text-[#50484b]">
             ส่งข้อความทักทายด่วน (เด้งบอลลูนบนหัว + บันทึกในแชตลาน):
           </p>
           <div className="flex flex-wrap gap-2">
@@ -193,7 +185,7 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
                 key={action.id}
                 type="button"
                 onClick={() => handleQuickAction(action)}
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 shadow-xs transition hover:border-orange-300 hover:bg-orange-50 active:scale-95"
+                className="min-h-[44px] rounded-[20px] border border-white bg-white px-3 text-xs font-bold text-[#50484b] shadow-xs transition hover:border-orange-300 hover:bg-orange-50 active:scale-95"
               >
                 {action.label}
               </button>
@@ -206,25 +198,17 @@ export const NpcProfileModal: React.FC<NpcProfileModalProps> = ({
           <button
             type="button"
             onClick={onOpenUno}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3 text-xs font-bold text-white shadow hover:bg-amber-600"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[20px] bg-[#fffaf2]0 px-3 text-xs font-bold text-white shadow hover:bg-amber-600"
           >
             <Gamepad2 className="h-4 w-4" />
             <span>ชวนเล่น UNO Party</span>
           </button>
           <button
             type="button"
-            onClick={onOpenChess}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white shadow hover:bg-indigo-700"
-          >
-            <Crown className="h-4 w-4" />
-            <span>ท้าดวลหมากรุก 8×8</span>
-          </button>
-          <button
-            type="button"
             onClick={() =>
               onWalkToSpot(npc.position, `เดินมาหา ${npc.nickname} ที่ ${npc.meetingSpot}`)
             }
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] border border-[#eadcc9] bg-white px-4 text-xs font-bold text-[#50484b] hover:bg-[#f7f2e9]"
           >
             <MapPin className="h-4 w-4 text-orange-500" />
             <span>เดินไปจุดนัดพบ</span>

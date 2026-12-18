@@ -1,0 +1,147 @@
+{
+  "version": "1.1.0",
+  "style": "LINE PLAY Pastel Campus 2.5D",
+  "canvas": {
+    "width": 1400,
+    "height": 900
+  },
+  "imageFile": "nu_campus_overworld_25d.png",
+  "campusCenterGps": {
+    "latitude": 16.7479,
+    "longitude": 100.1924
+  },
+  "zones": [
+    {
+      "id": "royal_monument",
+      "name": "ลานสมเด็จฯ & อธิการบดี",
+      "shortName": "ลานสมเด็จฯ",
+      "facultiesLabel": "พระบรมราชานุสาวรีย์ฯ · สำนักงานอธิการบดี · ลานกิจกรรม",
+      "description": "แลนด์มาร์กหลักหน้า ม.นเรศวร จุดนัดพบรวมพล กิจกรรมรับน้อง และถ่ายรูปริมอ่างเก็บน้ำ",
+      "pinPos": {
+        "x": 45.5,
+        "y": 24.5
+      },
+      "accentColor": "#F59E0B",
+      "defaultTemplateId": "nu_plaza",
+      "gpsApprox": {
+        "latitude": 16.7512,
+        "longitude": 100.1915
+      },
+      "suggestedTags": [
+        "ถ่ายรูป / คอนเทนต์",
+        "กีฬา / วิ่งรอบ ม.",
+        "ฟังเพลงอินดี้"
+      ]
+    },
+    {
+      "id": "health_hospital",
+      "name": "รพ.มน. & กลุ่มคณะสายสุขภาพ",
+      "shortName": "สายสุขภาพ / รพ.มน.",
+      "facultiesLabel": "รพ.มหาวิทยาลัยนเรศวร · แพทย์ · ทันตะ · พยาบาล · เภสัช · สหเวช",
+      "description": "กลุ่มอาคารโรงพยาบาล มน. และคณะสายวิทยาศาสตร์สุขภาพฝั่งตะวันตกริมสระน้ำใหญ่",
+      "pinPos": {
+        "x": 19.0,
+        "y": 43.0
+      },
+      "accentColor": "#14B8A6",
+      "defaultTemplateId": "library_study",
+      "gpsApprox": {
+        "latitude": 16.7488,
+        "longitude": 100.1882
+      },
+      "suggestedTags": [
+        "อ่านหนังสือหอสมุด",
+        "แลกชีทสรุป",
+        "คาเฟ่ฮอปปิ้ง"
+      ]
+    },
+    {
+      "id": "qs_library",
+      "name": "ตึกเรียนรวม QS & หอสมุด มน.",
+      "shortName": "ตึก QS & หอสมุด",
+      "facultiesLabel": "อาคารเฉลิมพระเกียรติ 72 พรรษา (QS) · สำนักหอสมุด · ลานน้ำพุกลาง",
+      "description": "ใจกลางแคมปัส มน. ศูนย์รวมห้องติวสอบ อ่านหนังสือ แลกชีทสรุป และนัดเจอกลางมอ",
+      "pinPos": {
+        "x": 48.5,
+        "y": 52.5
+      },
+      "accentColor": "#EA580C",
+      "defaultTemplateId": "library_study",
+      "gpsApprox": {
+        "latitude": 16.7476,
+        "longitude": 100.1926
+      },
+      "suggestedTags": [
+        "อ่านหนังสือหอสมุด",
+        "ติวเขียนโค้ด",
+        "แลกชีทสรุป"
+      ]
+    },
+    {
+      "id": "hum_bec_soc",
+      "name": "มนุษย์ · สังคม · บริหาร (BEC)",
+      "shortName": "มนุษย์ · บริหาร BEC",
+      "facultiesLabel": "บริหารธุรกิจฯ (BEC) · มนุษยศาสตร์ · สังคมศาสตร์ · นิติ · ศึกษาศาสตร์",
+      "description": "โซนคณะฝั่งตะวันออกใกล้ประตู 4 ลานไม้ร่มรื่นสำหรับทำงานกลุ่ม ทำคอนเทนต์ และนั่งคุย",
+      "pinPos": {
+        "x": 67.5,
+        "y": 39.5
+      },
+      "accentColor": "#6366F1",
+      "defaultTemplateId": "nu_plaza",
+      "gpsApprox": {
+        "latitude": 16.7489,
+        "longitude": 100.1959
+      },
+      "suggestedTags": [
+        "ถ่ายรูป / คอนเทนต์",
+        "ฟังเพลงอินดี้",
+        "บอร์ดเกม / UNO"
+      ]
+    },
+    {
+      "id": "sci_eng_arch",
+      "name": "วิทย์ · วิศวะ · สถาปัตย์ & ประตู 3",
+      "shortName": "วิทย์ · วิศวะ · สถาปัตย์",
+      "facultiesLabel": "วิศวกรรมศาสตร์ · วิทยาศาสตร์ · สถาปัตยกรรมฯ · คลองหนองอ้อ ประตู 3",
+      "description": "โซนแล็บเขียนโค้ด สตูดิโอออกแบบ และย่านของกินริมคลองหนองอ้อ–หนองเหล็กฝั่งประตู 3",
+      "pinPos": {
+        "x": 43.5,
+        "y": 81.5
+      },
+      "accentColor": "#0EA5E9",
+      "defaultTemplateId": "library_study",
+      "gpsApprox": {
+        "latitude": 16.7432,
+        "longitude": 100.1921
+      },
+      "suggestedTags": [
+        "ติวเขียนโค้ด",
+        "แลกชีทสรุป",
+        "บอร์ดเกม / UNO"
+      ]
+    },
+    {
+      "id": "gate4_thapho",
+      "name": "ประตู 4 หลังมอ & คาเฟ่ท่าโพธิ์",
+      "shortName": "ประตู 4 คาเฟ่/UNO",
+      "facultiesLabel": "ซุ้มประตู 4 · ถนนคาเฟ่ · ชมรมบอร์ดเกม UNO · หอพัก & เวิ้งชาบูหลังมอ",
+      "description": "ย่านไลฟ์สไตล์หลัง ม.นเรศวร นัดตั้งวง UNO Party คาเฟ่ฮอปปิ้ง และหาตี้กินชาบู/โจ๊กหลังมอ",
+      "pinPos": {
+        "x": 84.5,
+        "y": 62.5
+      },
+      "accentColor": "#F43F5E",
+      "defaultTemplateId": "thapho_cafe",
+      "gpsApprox": {
+        "latitude": 16.7458,
+        "longitude": 100.1985
+      },
+      "suggestedTags": [
+        "คาเฟ่ฮอปปิ้ง",
+        "บอร์ดเกม / UNO",
+        "ฟังเพลงอินดี้"
+      ]
+    }
+  ]
+}

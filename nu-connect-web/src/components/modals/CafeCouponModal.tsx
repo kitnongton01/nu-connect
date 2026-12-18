@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Coffee, MapPin, Ticket } from 'lucide-react';
-import { MOCK_CAFE_COUPONS, PROTOTYPE_DATA_BADGE } from '../../data/mockCampusData';
+import { MOCK_CAFE_COUPONS } from '../../data/mockCampusData';
 import { soundEffects } from '../../services/soundEffects';
 import { QrCodeSvg } from '../QrCodeSvg';
 import { ModalShell } from './ModalShell';
@@ -42,16 +42,16 @@ export const CafeCouponModal: React.FC<CafeCouponModalProps> = ({
                 className={`flex w-full flex-col gap-1.5 rounded-2xl border p-3.5 text-left transition ${
                   active
                     ? 'border-orange-500 bg-orange-50/75 ring-1 ring-orange-400'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                    : 'border-white bg-white hover:bg-[#f7f2e9]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#50484b]">
                     <Coffee className="h-4 w-4 text-orange-500" />
                     {coupon.cafeName}
                   </span>
                   {claimed && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#e4f2e7] px-2 py-0.5 text-[11px] font-bold text-teal-800">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       รับแล้ว
                     </span>
@@ -73,12 +73,9 @@ export const CafeCouponModal: React.FC<CafeCouponModalProps> = ({
         </div>
 
         {/* Coupon Ticket & QR */}
-        <div className="flex flex-col items-center justify-between rounded-2xl border border-dashed border-orange-300 bg-amber-50/60 p-4 text-center">
+        <div className="flex flex-col items-center justify-between rounded-2xl border border-dashed border-orange-300 bg-[#fffaf2]/60 p-4 text-center">
           <div className="w-full space-y-2">
-            <span className="inline-block rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-              {PROTOTYPE_DATA_BADGE}
-            </span>
-            <h3 className="text-sm font-bold text-slate-900">{selectedCoupon.cafeName}</h3>
+            <h3 className="text-sm font-bold text-[#50484b]">{selectedCoupon.cafeName}</h3>
             <p className="text-xs font-bold text-orange-600">{selectedCoupon.discountBadge}</p>
           </div>
 
@@ -86,7 +83,7 @@ export const CafeCouponModal: React.FC<CafeCouponModalProps> = ({
             {isClaimed ? (
               <>
                 <QrCodeSvg value={selectedCoupon.code} size={148} />
-                <div className="mt-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-sm font-extrabold tracking-wider text-slate-900">
+                <div className="mt-2.5 rounded-[20px] border border-white bg-white px-3 py-1.5 font-mono text-sm font-extrabold tracking-wider text-[#50484b]">
                   {selectedCoupon.code}
                 </div>
                 <p className="mt-1 text-[11px] font-medium text-slate-600">
@@ -94,9 +91,9 @@ export const CafeCouponModal: React.FC<CafeCouponModalProps> = ({
                 </p>
               </>
             ) : (
-              <div className="flex h-[180px] w-[180px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white/80 p-4 text-slate-500">
+              <div className="flex h-[180px] w-[180px] flex-col items-center justify-center rounded-2xl border border-white bg-white/80 p-4 text-slate-500">
                 <Ticket className="mb-2 h-8 w-8 text-orange-400" />
-                <p className="text-xs font-semibold text-slate-700">
+                <p className="text-xs font-semibold text-[#655a5a]">
                   กดปุ่มด้านล่างเพื่อออก QR Code คูปอง
                 </p>
               </div>
@@ -112,10 +109,10 @@ export const CafeCouponModal: React.FC<CafeCouponModalProps> = ({
                 soundEffects.playSuccess();
                 onClaimCoupon(selectedCoupon.id);
               }}
-              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[20px] px-4 text-xs font-bold transition ${
                 isClaimed
-                  ? 'cursor-default border border-teal-300 bg-teal-50 text-teal-800'
-                  : 'bg-orange-500 text-white shadow hover:bg-orange-600 active:scale-95'
+                  ? 'cursor-default border border-teal-300 bg-[#e4f2e7] text-teal-800'
+                  : 'bg-[#d26488] text-white shadow hover:bg-[#b95076] active:scale-95'
               }`}
             >
               {isClaimed ? (

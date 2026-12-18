@@ -1,4 +1,4 @@
-import type { MapPropSpec, MapZonesConfig, Point2D } from '../types';
+import type { MapPortalSpec, MapPropSpec, MapZonesConfig, Point2D } from '../types';
 
 const PLAYER_PADDING_X = 18;
 const PLAYER_PADDING_Y = 10;
@@ -74,4 +74,22 @@ export function findPropInteractionStandPoint(
 ): Point2D {
   const standY = prop.y + prop.collision.ry + 32;
   return resolveWorldCollisions({ x: prop.x, y: standY }, config);
+}
+
+export function findNearestPortal(
+  playerPos: Point2D,
+  portals: MapPortalSpec[]
+): MapPortalSpec | null {
+  let closest: MapPortalSpec | null = null;
+  let closestDist = Number.POSITIVE_INFINITY;
+
+  for (const portal of portals) {
+    const dist = Math.hypot(playerPos.x - portal.x, playerPos.y - portal.y);
+    if (dist <= portal.radius && dist < closestDist) {
+      closest = portal;
+      closestDist = dist;
+    }
+  }
+
+  return closest;
 }

@@ -3,9 +3,12 @@ import type {
   CafeCoupon,
   CampusRoom,
   ChatMessage,
+  MapPortalSpec,
   MatchGoal,
   NpcStudent,
   PlayerProfile,
+  RoomTemplateId,
+  NuCampusZoneId,
 } from '../types';
 
 export const PROTOTYPE_DATA_BADGE = 'Prototype / ข้อมูลจำลอง';
@@ -26,6 +29,7 @@ export const DEFAULT_PLAYER_AVATAR: AvatarConfig = {
 };
 
 export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
+  discovery: { discoverable: false, habits: [], socialStyle: 'any' },
   nickname: 'ต้นข้าว',
   faculty: 'คณะวิศวกรรมศาสตร์',
   year: 'ปี 2',
@@ -59,13 +63,13 @@ export const YEAR_OPTIONS: string[] = [
 
 export const HOBBY_TAGS: string[] = [
   'บอร์ดเกม / UNO',
-  'หมากรุกสากล',
   'ติวเขียนโค้ด',
   'อ่านหนังสือหอสมุด',
   'คาเฟ่ฮอปปิ้ง',
   'ถ่ายรูป / คอนเทนต์',
   'ฟังเพลงอินดี้',
   'กีฬา / วิ่งรอบ ม.',
+  'แลกชีทสรุป',
 ];
 
 export const MATCH_GOALS: MatchGoal[] = [
@@ -74,6 +78,7 @@ export const MATCH_GOALS: MatchGoal[] = [
     title: 'หาเพื่อนติวหนังสือ',
     subtitle: 'ติวสอบ อ่านชีท นั่งทำงานกลุ่มที่ซุ้มหรือหอสมุด',
     targetZoneId: 'study_gazebo',
+    targetRoomId: 'library_study',
     targetPoint: { x: 1090, y: 615 },
     actionType: 'quick_match',
     actionLabel: 'เดินไปซุ้มติว มน.',
@@ -83,6 +88,7 @@ export const MATCH_GOALS: MatchGoal[] = [
     title: 'ขาดคนเล่น UNO',
     subtitle: 'หาเพื่อนครบ 4 คน เปิดวงเล่น UNO Party ทันที',
     targetZoneId: 'uno_table',
+    targetRoomId: 'boardgame_club',
     targetPoint: { x: 495, y: 715 },
     actionType: 'uno',
     actionLabel: 'ไปโต๊ะ UNO Party',
@@ -92,58 +98,191 @@ export const MATCH_GOALS: MatchGoal[] = [
     title: 'หาเพื่อนไปคาเฟ่',
     subtitle: 'ชวนกันไปนั่งชิลโซนท่าโพธิ์ พร้อมรับคูปองส่วนลด',
     targetZoneId: 'cafe_booth',
+    targetRoomId: 'thapho_cafe',
     targetPoint: { x: 1095, y: 815 },
     actionType: 'cafe_coupon',
     actionLabel: 'ไปบูธคาเฟ่ท่าโพธิ์',
   },
-  {
-    id: 'chess',
-    title: 'หาเพื่อนเล่นหมากรุก',
-    subtitle: 'ท้าดวลหมากรุกสากล 8×8 ในห้องชมรมหรือลานกิจกรรม',
-    targetZoneId: 'uno_table',
-    targetPoint: { x: 495, y: 715 },
-    actionType: 'chess',
-    actionLabel: 'เปิดกระดานหมากรุก 8×8',
-  },
 ];
 
+export interface NuCampusZone { id: NuCampusZoneId; name: string; shortName: string; facultiesLabel: string; pinPos: {x:number;y:number}; accentColor: string; defaultTemplateId: RoomTemplateId; suggestedTags: string[] }
+export const NU_CAMPUS_ZONES: NuCampusZone[] = [
+  {id:'royal_monument',name:'ลานสมเด็จฯ & อธิการบดี',shortName:'ลานสมเด็จฯ',facultiesLabel:'พระบรมราชานุสาวรีย์ฯ · สำนักงานอธิการบดี · ลานกิจกรรม',pinPos:{x:45.5,y:24.5},accentColor:'#F59E0B',defaultTemplateId:'nu_plaza',suggestedTags:['ถ่ายรูป / คอนเทนต์','กีฬา / วิ่งรอบ ม.','ฟังเพลงอินดี้']},
+  {id:'health_hospital',name:'รพ.มน. & กลุ่มคณะสายสุขภาพ',shortName:'สายสุขภาพ / รพ.มน.',facultiesLabel:'รพ.มหาวิทยาลัยนเรศวร · แพทย์ · ทันตะ · พยาบาล · เภสัช · สหเวช',pinPos:{x:19,y:43},accentColor:'#14B8A6',defaultTemplateId:'library_study',suggestedTags:['อ่านหนังสือหอสมุด','แลกชีทสรุป','คาเฟ่ฮอปปิ้ง']},
+  {id:'qs_library',name:'ตึกเรียนรวม QS & หอสมุด มน.',shortName:'ตึก QS & หอสมุด',facultiesLabel:'อาคารเฉลิมพระเกียรติ 72 พรรษา (QS) · สำนักหอสมุด · ลานน้ำพุกลาง',pinPos:{x:48.5,y:52.5},accentColor:'#EA580C',defaultTemplateId:'library_study',suggestedTags:['อ่านหนังสือหอสมุด','ติวเขียนโค้ด','แลกชีทสรุป']},
+  {id:'hum_bec_soc',name:'มนุษย์ · สังคม · บริหาร (BEC)',shortName:'มนุษย์ · บริหาร BEC',facultiesLabel:'บริหารธุรกิจฯ (BEC) · มนุษยศาสตร์ · สังคมศาสตร์ · นิติ · ศึกษาศาสตร์',pinPos:{x:67.5,y:39.5},accentColor:'#6366F1',defaultTemplateId:'nu_plaza',suggestedTags:['ถ่ายรูป / คอนเทนต์','ฟังเพลงอินดี้','บอร์ดเกม / UNO']},
+  {id:'sci_eng_arch',name:'วิทย์ · วิศวะ · สถาปัตย์ & ประตู 3',shortName:'วิทย์ · วิศวะ · สถาปัตย์',facultiesLabel:'วิศวกรรมศาสตร์ · วิทยาศาสตร์ · สถาปัตยกรรมฯ · คลองหนองอ้อ ประตู 3',pinPos:{x:43.5,y:81.5},accentColor:'#0EA5E9',defaultTemplateId:'library_study',suggestedTags:['ติวเขียนโค้ด','แลกชีทสรุป','บอร์ดเกม / UNO']},
+  {id:'gate4_thapho',name:'ประตู 4 หลังมอ & คาเฟ่ท่าโพธิ์',shortName:'ประตู 4 คาเฟ่/UNO',facultiesLabel:'ซุ้มประตู 4 · ถนนคาเฟ่ · ชมรมบอร์ดเกม UNO · หอพัก & เวิ้งชาบูหลังมอ',pinPos:{x:84.5,y:62.5},accentColor:'#F43F5E',defaultTemplateId:'thapho_cafe',suggestedTags:['คาเฟ่ฮอปปิ้ง','บอร์ดเกม / UNO','ฟังเพลงอินดี้']},
+];
+export const ROOM_TEMPLATES: {id:RoomTemplateId;label:string;icon:string}[] = [
+ {id:'library_study',label:'ห้องติวหอสมุด',icon:'📚'}, {id:'boardgame_club',label:'ห้องบอร์ดเกม UNO',icon:'🃏'}, {id:'thapho_cafe',label:'คาเฟ่นั่งชิล',icon:'☕'}, {id:'nu_plaza',label:'ลานกลางแจ้ง NU Plaza',icon:'🌳'}
+];
 export const CAMPUS_ROOMS: CampusRoom[] = [
   {
     id: 'nu_plaza',
+    templateId:'nu_plaza', zoneId:'royal_monument', vibeTag:'👋 ทักคุยได้เลย',
     name: 'ลานน้ำพุ NU Plaza',
     shortName: 'ลานน้ำพุ',
-    subtitle: 'ห้องกลางสาธารณะสำหรับทักทาย เดินเล่น และจับคู่กิจกรรม',
+    subtitle: 'ศูนย์กลางแคมปัส เชื่อมต่อหอสมุด ห้องชมรม UNO และโซนท่าโพธิ์',
     isPrivate: false,
     occupancy: 24,
     maxCapacity: 30,
     bannerText: 'ลานน้ำพุ NU Plaza · ห้องสาธารณะ (24/30 คน)',
     ambientOverlay: 'rgba(255, 255, 255, 0)',
+    mapJsonFile: 'map-zones.json',
+    activityBadge: 'ศูนย์รวม & Quick Match',
+    interestTags: ['บอร์ดเกม / UNO', 'ถ่ายรูป / คอนเทนต์', 'กีฬา / วิ่งรอบ ม.', 'ฟังเพลงอินดี้'],
+    recommendedGoals: ['study', 'uno', 'cafe'],
+    worldMapPos: { x: 50, y: 54 },
   },
   {
     id: 'library_study',
-    name: 'โซนติวหอสมุด มน.',
-    shortName: 'โซนติวหอสมุด',
-    subtitle: 'บรรยากาศโฟกัสอ่านหนังสือ ติวโค้ด และแลกชีทสรุป',
+    templateId:'library_study', zoneId:'qs_library', vibeTag:'📚 อ่านเงียบจริงจัง',
+    name: 'หอสมุด มน. (NU Library)',
+    shortName: 'หอสมุด มน.',
+    subtitle: 'โซนอ่านหนังสือ ติวสอบ โค้ดดิ้ง และแลกเปลี่ยนชีทสรุป',
     isPrivate: false,
     occupancy: 18,
     maxCapacity: 30,
-    bannerText: 'โซนติวหอสมุด มน. · โหมดโฟกัสอ่านหนังสือ (18/30 คน)',
-    ambientOverlay: 'rgba(13, 148, 136, 0.10)',
+    bannerText: 'หอสมุด มน. · โซนติวหนังสือ (18/30 คน)',
+    ambientOverlay: 'rgba(255, 255, 255, 0)',
+    mapJsonFile: 'map-zones-library.json',
+    activityBadge: 'ติวหนังสือ & จับคู่เรียน',
+    interestTags: ['อ่านหนังสือหอสมุด', 'ติวเขียนโค้ด', 'แลกชีทสรุป'],
+    recommendedGoals: ['study'],
+    worldMapPos: { x: 79, y: 27 },
   },
   {
     id: 'boardgame_club',
-    name: 'ห้องชมรมบอร์ดเกม & หมากรุก 🔒',
-    shortName: 'ชมรมบอร์ดเกม 🔒',
-    subtitle: 'ห้องชมรมส่วนตัวสำหรับสมาชิกเล่น UNO Party และหมากรุกสากล',
+    templateId:'boardgame_club', zoneId:'gate4_thapho', vibeTag:'🃏 มือใหม่หัด UNO ทักได้',
+    name: 'ห้องชมรมบอร์ดเกม UNO 🔒',
+    shortName: 'ชมรม UNO 🔒',
+    subtitle: 'ห้องชมรมส่วนตัวสำหรับสมาชิกตั้งวง UNO Party ครบกติกาจริง',
     isPrivate: true,
     password: 'NU2026',
     passwordHint: 'รหัสสำหรับเดโม: NU2026',
     occupancy: 12,
     maxCapacity: 25,
-    bannerText: 'ห้องชมรมบอร์ดเกม & หมากรุก (Private Club · 12/25 คน)',
-    ambientOverlay: 'rgba(49, 46, 129, 0.14)',
+    bannerText: 'ห้องชมรมบอร์ดเกม UNO (Private Club · 12/25 คน)',
+    ambientOverlay: 'rgba(255, 255, 255, 0)',
+    mapJsonFile: 'map-zones-boardgame.json',
+    activityBadge: 'UNO Party ครบวง',
+    interestTags: ['บอร์ดเกม / UNO', 'ฟังเพลงอินดี้', 'ถ่ายรูป / คอนเทนต์'],
+    recommendedGoals: ['uno'],
+    worldMapPos: { x: 21, y: 27 },
   },
+  {
+    id: 'thapho_cafe',
+    templateId:'thapho_cafe', zoneId:'gate4_thapho', vibeTag:'☕ หาตี้คาเฟ่/ชาบูประตู 4',
+    name: 'โซนคาเฟ่ท่าโพธิ์',
+    shortName: 'คาเฟ่ท่าโพธิ์',
+    subtitle: 'ถนนคาเฟ่หน้า ม.นเรศวร รับคูปองส่วนลดและนัดเม้าท์มอยหลังเลิกเรียน',
+    isPrivate: false,
+    occupancy: 16,
+    maxCapacity: 30,
+    bannerText: 'โซนคาเฟ่ท่าโพธิ์ · พาร์ตเนอร์นิสิต (16/30 คน)',
+    ambientOverlay: 'rgba(255, 255, 255, 0)',
+    mapJsonFile: 'map-zones-cafe.json',
+    activityBadge: 'คูปองคาเฟ่ลด 20–25%',
+    interestTags: ['คาเฟ่ฮอปปิ้ง', 'ถ่ายรูป / คอนเทนต์', 'ฟังเพลงอินดี้', 'แลกชีทสรุป'],
+    recommendedGoals: ['cafe'],
+    worldMapPos: { x: 78, y: 78 },
+  },
+  {id:'sample_health',templateId:'library_study',zoneId:'health_hospital',name:'มุมติวสายสุขภาพ',shortName:'ติวสายสุขภาพ',subtitle:'อ่านชีทและเตรียมสอบด้วยกัน',isPrivate:false,occupancy:8,maxCapacity:16,bannerText:'มุมติวสายสุขภาพ',ambientOverlay:'rgba(255,255,255,0)',mapJsonFile:'map-zones-library.json',activityBadge:'อ่านหนังสือ',interestTags:['อ่านหนังสือหอสมุด','แลกชีทสรุป'],recommendedGoals:['study'],worldMapPos:{x:19,y:43}},
+  {id:'sample_hum',templateId:'nu_plaza',zoneId:'hum_bec_soc',name:'ลานคุยงาน BEC',shortName:'ลานคุยงาน BEC',subtitle:'นั่งคุย ทำงานกลุ่ม และแชร์ไอเดีย',isPrivate:false,occupancy:6,maxCapacity:16,bannerText:'ลานคุยงาน BEC',ambientOverlay:'rgba(255,255,255,0)',mapJsonFile:'map-zones.json',activityBadge:'คุยงานกลุ่ม',interestTags:['ถ่ายรูป / คอนเทนต์','ฟังเพลงอินดี้'],recommendedGoals:['cafe'],worldMapPos:{x:67.5,y:39.5}},
+  {id:'sample_sci',templateId:'library_study',zoneId:'sci_eng_arch',name:'โค้ดดิ้งตึกวิศวะ',shortName:'โค้ดดิ้งตึกวิศวะ',subtitle:'หาเพื่อนเขียนโค้ดและแลกชีท',isPrivate:false,occupancy:9,maxCapacity:16,bannerText:'โค้ดดิ้งตึกวิศวะ',ambientOverlay:'rgba(255,255,255,0)',mapJsonFile:'map-zones-library.json',activityBadge:'ติวเขียนโค้ด',interestTags:['ติวเขียนโค้ด','แลกชีทสรุป'],recommendedGoals:['study'],worldMapPos:{x:43.5,y:81.5}},
 ];
+
+export const ROOM_PORTALS: Record<RoomTemplateId, MapPortalSpec[]> = {
+  nu_plaza: [
+    {
+      id: 'portal_plaza_to_library',
+      label: 'ไปหอสมุด มน.',
+      targetRoomId: 'library_study',
+      x: 1360,
+      y: 365,
+      radius: 105,
+      directionIcon: 'up',
+      spawnPoint: { x: 800, y: 805 },
+    },
+    {
+      id: 'portal_plaza_to_club',
+      label: 'ไปชมรม UNO 🔒',
+      targetRoomId: 'boardgame_club',
+      x: 245,
+      y: 365,
+      radius: 105,
+      directionIcon: 'door',
+      spawnPoint: { x: 800, y: 805 },
+    },
+    {
+      id: 'portal_plaza_to_cafe',
+      label: 'ไปคาเฟ่ท่าโพธิ์',
+      targetRoomId: 'thapho_cafe',
+      x: 1370,
+      y: 865,
+      radius: 105,
+      directionIcon: 'right',
+      spawnPoint: { x: 295, y: 640 },
+    },
+  ],
+  library_study: [
+    {
+      id: 'portal_library_to_plaza',
+      label: 'กลับลานน้ำพุ NU Plaza',
+      targetRoomId: 'nu_plaza',
+      x: 800,
+      y: 885,
+      radius: 105,
+      directionIcon: 'down',
+      spawnPoint: { x: 1270, y: 425 },
+    },
+    {
+      id: 'portal_library_to_cafe',
+      label: 'ไปคาเฟ่ท่าโพธิ์',
+      targetRoomId: 'thapho_cafe',
+      x: 1410,
+      y: 560,
+      radius: 105,
+      directionIcon: 'right',
+      spawnPoint: { x: 1265, y: 425 },
+    },
+  ],
+  boardgame_club: [
+    {
+      id: 'portal_club_to_plaza',
+      label: 'กลับลานน้ำพุ NU Plaza',
+      targetRoomId: 'nu_plaza',
+      x: 800,
+      y: 885,
+      radius: 105,
+      directionIcon: 'down',
+      spawnPoint: { x: 325, y: 430 },
+    },
+  ],
+  thapho_cafe: [
+    {
+      id: 'portal_cafe_to_plaza',
+      label: 'กลับลานน้ำพุ NU Plaza',
+      targetRoomId: 'nu_plaza',
+      x: 185,
+      y: 640,
+      radius: 105,
+      directionIcon: 'left',
+      spawnPoint: { x: 1270, y: 820 },
+    },
+    {
+      id: 'portal_cafe_to_library',
+      label: 'ไปหอสมุด มน.',
+      targetRoomId: 'library_study',
+      x: 1340,
+      y: 365,
+      radius: 105,
+      directionIcon: 'up',
+      spawnPoint: { x: 1310, y: 560 },
+    },
+  ],
+};
 
 export const MOCK_NPCS: NpcStudent[] = [
   {
@@ -155,6 +294,12 @@ export const MOCK_NPCS: NpcStudent[] = [
     hobbies: ['ถ่ายรูป / คอนเทนต์', 'คาเฟ่ฮอปปิ้ง', 'ฟังเพลงอินดี้'],
     goal: 'cafe',
     position: { x: 695, y: 615 },
+    roomPositions: {
+      nu_plaza: { x: 695, y: 615 },
+      library_study: { x: 520, y: 580 },
+      boardgame_club: { x: 540, y: 560 },
+      thapho_cafe: { x: 620, y: 610 },
+    },
     avatar: {
       presetId: 'preset_01_nu_uniform',
       enabledLayerIds: [
@@ -184,7 +329,8 @@ export const MOCK_NPCS: NpcStudent[] = [
     ],
     roomSpeechLines: {
       library_study: ['กำลังจดสรุปวิชา Eng อยู่โซนหอสมุดเลย', 'พักเบรกแวะซื้อชาไทยท่าโพธิ์กันมั้ย?'],
-      boardgame_club: ['ห้องชมรมมีทั้ง UNO กับหมากรุกครบเลย!'],
+      boardgame_club: ['ห้องชมรมมีโต๊ะ UNO Party ครบ 4 คนพร้อมเล่นเลย!'],
+      thapho_cafe: ['ชานมร้านมุมซอยท่าโพธิ์กำลังมีโปรฯ ลด 20% นะ'],
     },
     meetingSpot: 'ลานน้ำพุ NU Plaza (พื้นที่สาธารณะ)',
     isMock: true,
@@ -195,9 +341,15 @@ export const MOCK_NPCS: NpcStudent[] = [
     nickname: 'ต้น',
     faculty: 'คณะวิศวกรรมศาสตร์',
     year: 'ปี 3',
-    hobbies: ['บอร์ดเกม / UNO', 'หมากรุกสากล', 'ติวเขียนโค้ด'],
+    hobbies: ['บอร์ดเกม / UNO', 'แลกชีทสรุป', 'ติวเขียนโค้ด'],
     goal: 'uno',
     position: { x: 515, y: 760 },
+    roomPositions: {
+      nu_plaza: { x: 515, y: 760 },
+      library_study: { x: 1090, y: 590 },
+      boardgame_club: { x: 465, y: 710 },
+      thapho_cafe: { x: 440, y: 745 },
+    },
     avatar: {
       presetId: 'preset_02_eng_workshop',
       enabledLayerIds: [
@@ -222,11 +374,12 @@ export const MOCK_NPCS: NpcStudent[] = [
     ],
     speechLines: [
       'โต๊ะ UNO ขาดอีก 1 คน มากดแจมได้เลย!',
-      'หรือใครอยากดวลหมากรุก 8×8 ก็ทักมานะ',
+      'ใครอยากลอง UNO Stacking +2/+4 มาท้ากันนะ!',
     ],
     roomSpeechLines: {
       library_study: ['วันนี้มานั่งแก้บั๊กโปรเจกต์ที่หอสมุดครับ'],
-      boardgame_club: ['ยินดีต้อนรับเข้าชมรม! โต๊ะ UNO กับกระดานหมากรุกพร้อมแล้ว'],
+      boardgame_club: ['ยินดีต้อนรับเข้าชมรม! โต๊ะ UNO พร้อมจั่วแล้วครับ'],
+      thapho_cafe: ['หลังส่งแล็บมานั่งจิบอเมริกาโน่โซนท่าโพธิ์กัน'],
     },
     meetingSpot: 'โต๊ะบอร์ดเกม ลานสมเด็จฯ',
     isMock: true,
@@ -237,9 +390,15 @@ export const MOCK_NPCS: NpcStudent[] = [
     nickname: 'เฟิร์น',
     faculty: 'คณะวิทยาศาสตร์',
     year: 'ปี 2',
-    hobbies: ['อ่านหนังสือหอสมุด', 'ติวเขียนโค้ด', 'หมากรุกสากล'],
+    hobbies: ['อ่านหนังสือหอสมุด', 'ติวเขียนโค้ด', 'แลกชีทสรุป'],
     goal: 'study',
     position: { x: 1030, y: 585 },
+    roomPositions: {
+      nu_plaza: { x: 1030, y: 585 },
+      library_study: { x: 930, y: 695 },
+      boardgame_club: { x: 1090, y: 620 },
+      thapho_cafe: { x: 880, y: 555 },
+    },
     avatar: {
       presetId: 'preset_01_nu_uniform',
       enabledLayerIds: [
@@ -268,7 +427,8 @@ export const MOCK_NPCS: NpcStudent[] = [
     ],
     roomSpeechLines: {
       library_study: ['โถงหอสมุดชั้น 1 เงียบกำลังดี มีปลั๊กด้วยนะ!'],
-      boardgame_club: ['พักอ่านหนังสือมาฝึกเดินหมากรุกสักกระดานกัน'],
+      boardgame_club: ['พักอ่านหนังสือมาเล่น UNO คลายเครียดสักตากัน'],
+      thapho_cafe: ['แวะซื้อโทสต์ทานก่อนกลับหอในจ้า'],
     },
     meetingSpot: 'ซุ้มอ่านหนังสือ NU Study Gazebo',
     isMock: true,
@@ -282,6 +442,12 @@ export const MOCK_NPCS: NpcStudent[] = [
     hobbies: ['คาเฟ่ฮอปปิ้ง', 'ฟังเพลงอินดี้', 'กีฬา / วิ่งรอบ ม.'],
     goal: 'cafe',
     position: { x: 1025, y: 825 },
+    roomPositions: {
+      nu_plaza: { x: 1025, y: 825 },
+      library_study: { x: 375, y: 745 },
+      boardgame_club: { x: 1120, y: 790 },
+      thapho_cafe: { x: 1050, y: 790 },
+    },
     avatar: {
       presetId: 'preset_01_nu_uniform',
       enabledLayerIds: [
@@ -312,6 +478,7 @@ export const MOCK_NPCS: NpcStudent[] = [
     roomSpeechLines: {
       library_study: ['ซื้อกาแฟจากท่าโพธิ์มานั่งติวด้วยกันได้นะ'],
       boardgame_club: ['เชียร์เพื่อนเล่น UNO อยู่โต๊ะข้างๆ ค่า'],
+      thapho_cafe: ['กดรับ QR คูปองที่บูธคาเฟ่ท่าโพธิ์ได้เลย!'],
     },
     meetingSpot: 'โซนร้านคาเฟ่ ประตูท่าโพธิ์',
     isMock: true,
@@ -322,9 +489,15 @@ export const MOCK_NPCS: NpcStudent[] = [
     nickname: 'เมฆ',
     faculty: 'คณะวิศวกรรมศาสตร์',
     year: 'ปี 2',
-    hobbies: ['บอร์ดเกม / UNO', 'หมากรุกสากล', 'กีฬา / วิ่งรอบ ม.'],
-    goal: 'chess',
+    hobbies: ['บอร์ดเกม / UNO', 'ติวเขียนโค้ด', 'กีฬา / วิ่งรอบ ม.'],
+    goal: 'uno',
     position: { x: 350, y: 495 },
+    roomPositions: {
+      nu_plaza: { x: 350, y: 495 },
+      library_study: { x: 1210, y: 740 },
+      boardgame_club: { x: 390, y: 505 },
+      thapho_cafe: { x: 355, y: 485 },
+    },
     avatar: {
       presetId: 'preset_02_eng_workshop',
       enabledLayerIds: [
@@ -350,11 +523,12 @@ export const MOCK_NPCS: NpcStudent[] = [
     ],
     speechLines: [
       'พักแล็บมาเดินเล่นลาน NU Plaza',
-      'เย็นนี้วิ่งรอบอ่างเก็บน้ำ มน. หรือเล่นหมากรุกดี?',
+      'เย็นนี้วิ่งรอบอ่างเก็บน้ำ มน. หรือเปิดตี้ UNO ดี?',
     ],
     roomSpeechLines: {
       library_study: ['อ่านทวน Lab ก่อนสอบพรุ่งนี้ครับ'],
-      boardgame_club: ['รอท้าดวลหมากรุก 8×8 ในชมรมอยู่เลย!'],
+      boardgame_club: ['เตรียมใบ Wild +4 ไว้รอในวง UNO แล้วนะ!'],
+      thapho_cafe: ['โซนท่าโพธิ์บรรยากาศชิลเหมาะนั่งทำโปรเจกต์มาก'],
     },
     meetingSpot: 'ลานกิจกรรมหน้าอาคารขวัญเมือง',
     isMock: true,
@@ -419,11 +593,11 @@ export const INITIAL_CHAT_MESSAGES: ChatMessage[] = [
     id: 'msg_npc_ton',
     senderId: 'npc_ton',
     senderName: 'ต้น (วิศวะ ปี 3)',
-    text: 'ใครว่างมาแจมโต๊ะ UNO หรือดวลหมากรุก 8×8 ได้เลยนะ!',
+    text: 'ใครว่างมาแจมโต๊ะ UNO Party หรือเดินเข้าชมรมบอร์ดเกมได้เลยนะ!',
     timestamp: Date.now() - 45000,
     isMock: true,
     roomId: 'nu_plaza',
   },
 ];
 
-export const QUICK_EMOJIS: string[] = ['👋', '✨', '📚', '🃏', '♟️', '☕', '🧡'];
+export const QUICK_EMOJIS: string[] = ['👋', '✨', '📚', '🃏', '☕', '🧡'];

@@ -130,11 +130,11 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
     >
       <div className="grid gap-5 md:grid-cols-[255px_minmax(0,1fr)]">
         {/* Live Preview */}
-        <div className="flex flex-col items-center gap-2.5 self-start rounded-2xl border border-slate-200 bg-gradient-to-b from-sky-50 to-amber-50 p-3.5">
+        <div className="flex flex-col items-center gap-2.5 self-start rounded-2xl border border-white bg-gradient-to-b from-sky-50 to-amber-50 p-3.5">
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
               rigLoaded
-                ? 'bg-teal-600 text-white'
+                ? 'bg-[#d26488] text-white'
                 : 'bg-slate-800 text-amber-200'
             }`}
           >
@@ -167,10 +167,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setPreviewClip(item.clip)}
-                  className={`min-h-[40px] rounded-xl border px-1 text-[11px] font-bold transition ${
+                  className={`min-h-[44px] rounded-[20px] border px-1 text-[11px] font-bold transition ${
                     active
-                      ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-orange-500 bg-[#d26488] text-white'
+                      : 'border-white bg-white text-[#655a5a] hover:bg-[#f7f2e9]'
                   }`}
                 >
                   {item.label}
@@ -184,10 +184,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
               type="button"
               onClick={() => onChange({ ...config, flipped: !config.flipped })}
               aria-pressed={config.flipped}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] border px-2.5 text-xs font-bold transition ${
                 config.flipped
-                  ? 'border-orange-500 bg-orange-500 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-orange-500 bg-[#d26488] text-white'
+                  : 'border-white bg-white text-[#655a5a] hover:bg-[#f7f2e9]'
               }`}
             >
               <FlipHorizontal2 className="h-4 w-4" />
@@ -202,10 +202,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                 setPreviewClip(nextWalk ? 'walk' : 'idle');
               }}
               aria-pressed={config.walkBounce}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] border px-2.5 text-xs font-bold transition ${
                 config.walkBounce
-                  ? 'border-teal-600 bg-teal-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-teal-600 bg-[#d26488] text-white'
+                  : 'border-white bg-white text-[#655a5a] hover:bg-[#f7f2e9]'
               }`}
             >
               <Footprints className="h-4 w-4" />
@@ -217,10 +217,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
             type="button"
             onClick={() => onToggleShowBones(!showBones)}
             aria-pressed={showBones}
-            className={`inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[20px] border px-3 text-xs font-bold transition ${
               showBones
                 ? 'border-sky-600 bg-sky-600 text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                : 'border-white bg-white text-[#655a5a] hover:bg-[#f7f2e9]'
             }`}
           >
             <Bone className="h-4 w-4" />
@@ -237,11 +237,11 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
           {/* 1. Presets */}
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">ชุดแนะนำ (Presets)</h3>
+              <h3 className="text-sm font-bold text-[#50484b]">ชุดแนะนำ (Presets)</h3>
               <button
                 type="button"
                 onClick={() => onSelectPreset(config.presetId)}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-orange-600 hover:bg-orange-50"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-orange-600 hover:bg-orange-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>คืนค่าชุดนี้</span>
@@ -258,16 +258,16 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                     className={`flex min-h-[54px] items-center gap-2.5 rounded-2xl border p-2 text-left transition ${
                       active
                         ? 'border-orange-500 bg-orange-50 ring-1 ring-orange-400'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                        : 'border-white bg-white hover:bg-[#f7f2e9]'
                     }`}
                   >
                     <img
                       src={`./assets/avatar/${preset.preview}`}
                       alt={preset.label}
-                      className="h-11 w-11 shrink-0 rounded-xl border border-slate-100 bg-white object-contain"
+                      className="h-11 w-11 shrink-0 rounded-[20px] border border-slate-100 bg-white object-contain"
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-slate-900">
+                      <div className="truncate text-xs font-bold text-[#50484b]">
                         {cleanLabel(preset.label)}
                       </div>
                       <div className="truncate text-[10.5px] text-slate-500">{preset.id}</div>
@@ -280,7 +280,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
           {/* 2. Outfits (Single Select) */}
           <div>
-            <h3 className="mb-1.5 text-sm font-bold text-slate-900">
+            <h3 className="mb-1.5 text-sm font-bold text-[#50484b]">
               ชุดคณะ (Outfits · เลือกทีละ 1 ชุด)
             </h3>
             <div className="flex flex-wrap gap-2">
@@ -292,10 +292,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => selectSingleCategoryLayer('outfit', outfit.id)}
-                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                    className={`min-h-[44px] rounded-[20px] border px-3 text-xs font-bold transition ${
                       active
-                        ? 'border-orange-500 bg-orange-500 text-white'
-                        : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                        ? 'border-orange-500 bg-[#d26488] text-white'
+                        : 'border-white bg-white text-[#50484b] hover:bg-[#f7f2e9]'
                     }`}
                   >
                     {cleanLabel(outfit.label)}
@@ -307,7 +307,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
           {/* 3. Hairstyles (Paired hair_back_* + hair_front_*) */}
           <div>
-            <h3 className="mb-1.5 text-sm font-bold text-slate-900">
+            <h3 className="mb-1.5 text-sm font-bold text-[#50484b]">
               ทรงผม (จับคู่ผมหน้า–ผมหลังอัตโนมัติ)
             </h3>
             <div className="flex flex-wrap gap-2">
@@ -319,10 +319,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => selectHairPair(pair.layerIds)}
-                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                    className={`min-h-[44px] rounded-[20px] border px-3 text-xs font-bold transition ${
                       active
-                        ? 'border-teal-600 bg-teal-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                        ? 'border-teal-600 bg-[#d26488] text-white'
+                        : 'border-white bg-white text-[#50484b] hover:bg-[#f7f2e9]'
                     }`}
                   >
                     {pair.label}
@@ -334,7 +334,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
           {/* 4. Faces (Single Select) */}
           <div>
-            <h3 className="mb-1.5 text-sm font-bold text-slate-900">
+            <h3 className="mb-1.5 text-sm font-bold text-[#50484b]">
               ใบหน้า (Faces · เลือกทีละ 1 แบบ)
             </h3>
             <div className="flex flex-wrap gap-2">
@@ -346,10 +346,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => selectSingleCategoryLayer('face', face.id)}
-                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                    className={`min-h-[44px] rounded-[20px] border px-3 text-xs font-bold transition ${
                       active
-                        ? 'border-amber-500 bg-amber-500 text-white'
-                        : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                        ? 'border-amber-500 bg-[#fffaf2]0 text-white'
+                        : 'border-white bg-white text-[#50484b] hover:bg-[#f7f2e9]'
                     }`}
                   >
                     {cleanLabel(face.label)}
@@ -362,13 +362,13 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
           {/* 5. Accessories (Multi Select + Clear All) */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-[#50484b]">
                 ไอเทมเสริม (เปิด/ปิดได้หลายชิ้น)
               </h3>
               <button
                 type="button"
                 onClick={clearAccessories}
-                className="min-h-[36px] rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                className="min-h-[44px] rounded-full px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
                 ถอดทั้งหมด
               </button>
@@ -382,10 +382,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleAccessory(acc.id)}
-                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border px-3 text-xs font-bold transition ${
                       active
                         ? 'border-orange-500 bg-orange-50 text-orange-800 ring-1 ring-orange-400'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        : 'border-white bg-white text-[#655a5a] hover:bg-[#f7f2e9]'
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5" />
@@ -397,8 +397,8 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
           </div>
 
           {/* 6. Collapsible QA Raw Layer Inspector */}
-          <details className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-            <summary className="cursor-pointer select-none text-xs font-bold text-slate-800">
+          <details className="rounded-2xl border border-white bg-[#f7f2e9] p-3">
+            <summary className="cursor-pointer select-none text-xs font-bold text-[#50484b]">
               ตรวจเลเยอร์ละเอียด (QA) — {sortedAllLayers.length} เลเยอร์
             </summary>
             <ul className="mt-2.5 space-y-1.5">
@@ -406,7 +406,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                 const enabled = config.enabledLayerIds.includes(layer.id);
                 return (
                   <li key={layer.id}>
-                    <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:bg-slate-50">
+                    <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-[20px] border border-white bg-white px-3 py-2 hover:bg-[#f7f2e9]">
                       <span className="flex min-w-0 items-center gap-2.5">
                         <input
                           type="checkbox"
@@ -417,14 +417,14 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-600">
                           z{layer.zIndex}
                         </span>
-                        <span className="truncate text-xs font-semibold text-slate-800">
+                        <span className="truncate text-xs font-semibold text-[#50484b]">
                           {layer.label}
                         </span>
                       </span>
                       <span
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           enabled
-                            ? 'bg-teal-50 text-teal-700'
+                            ? 'bg-[#e4f2e7] text-teal-700'
                             : 'bg-slate-100 text-slate-500'
                         }`}
                       >

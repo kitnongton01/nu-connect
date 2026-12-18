@@ -3,11 +3,12 @@ import {
   ChevronDown,
   ChevronUp,
   Coffee,
-  Crown,
   DoorOpen,
   Gamepad2,
+  MapPin,
   Menu,
   MessageCircle,
+  Radar,
   RotateCcw,
   Send,
   ShieldAlert,
@@ -21,29 +22,42 @@ import {
 import type {
   CampusRoom,
   ChatMessage,
+  MapPortalSpec,
   MapPropInteractionType,
   MapPropSpec,
+  MapZonesConfig,
   ModalName,
+  NpcStudent,
   PlayerProfile,
   Point2D,
   RigClipName,
 } from '../types';
-import { PROTOTYPE_DATA_BADGE, QUICK_EMOJIS } from '../data/mockCampusData';
+import { QUICK_EMOJIS } from '../data/mockCampusData';
+import { MiniMapWidget } from './MiniMapWidget';
 import { ThumbJoystick } from './ThumbJoystick';
 
 const REACTION_STICKERS = ['❤️', '✨', '🔥', '☕', '🎵'];
 
 interface PlazaHudProps {
   playerProfile: PlayerProfile;
+  playerMoodTag: string;
+  onSetPlayerMoodTag: (tag:string)=>void;
   currentRoom: CampusRoom;
+  mapConfig: MapZonesConfig;
+  roomPortals: MapPortalSpec[];
+  npcs: NpcStudent[];
+  blockedNpcIds: string[];
+  playerPosition: Point2D;
   chatMessages: ChatMessage[];
   nearbyProp: MapPropSpec | null;
+  nearbyPortal: MapPortalSpec | null;
   dpadVectorRef: React.MutableRefObject<Point2D>;
   claimedCouponsCount: number;
   audioMuted: boolean;
   onToggleMute: () => void;
   onOpenModal: (modal: Exclude<ModalName, null>) => void;
   onInteractProp: (type: MapPropInteractionType) => void;
+  onTriggerPortal: (portal: MapPortalSpec) => void;
   onSendChat: (text: string) => void;
   onPlayEmote: (clip: Extract<RigClipName, 'wave' | 'jump'>) => void;
   onTriggerReaction: (emoji: string) => void;
@@ -52,15 +66,24 @@ interface PlazaHudProps {
 
 export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
   playerProfile,
+  playerMoodTag,
+  onSetPlayerMoodTag,
   currentRoom,
+  mapConfig,
+  roomPortals,
+  npcs,
+  blockedNpcIds,
+  playerPosition,
   chatMessages,
   nearbyProp,
+  nearbyPortal,
   dpadVectorRef,
   claimedCouponsCount,
   audioMuted,
   onToggleMute,
   onOpenModal,
   onInteractProp,
+  onTriggerPortal,
   onSendChat,
   onPlayEmote,
   onTriggerReaction,
@@ -99,18 +122,15 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
               type="button"
               onClick={onResetOnboarding}
               title="ตั้งค่าโปรไฟล์ / เริ่มเดโมใหม่"
-              className="flex min-h-[44px] min-w-0 max-w-[116px] items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white/95 px-2 py-1.5 text-left shadow-md transition hover:bg-orange-50 active:scale-95 sm:max-w-none sm:gap-2 sm:px-3"
+              className="flex min-h-[44px] min-w-0 max-w-[116px] items-center gap-1.5 rounded-2xl border border-white/90 bg-white/95 px-2 py-1.5 text-left shadow-md transition hover:bg-orange-50 active:scale-95 sm:max-w-none sm:gap-2 sm:px-3"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-[11px] font-extrabold text-white">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[20px] bg-[#d26488] text-[11px] font-extrabold text-white">
                 NU
               </span>
               <span className="min-w-0 leading-tight">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-bold text-slate-900 sm:text-sm">
+                  <span className="truncate text-xs font-bold text-[#50484b] sm:text-sm">
                     {playerProfile.nickname}
-                  </span>
-                  <span className="hidden rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white md:inline-block">
-                    {PROTOTYPE_DATA_BADGE}
                   </span>
                 </span>
                 <span className="block truncate text-[10px] font-medium text-slate-500">
@@ -123,13 +143,13 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
               type="button"
               onClick={() => onOpenModal('rooms')}
               aria-label="สลับห้อง NU CONNECT"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-2xl border border-slate-200/90 bg-white/95 px-2 py-1.5 text-xs font-bold text-slate-800 shadow-md transition hover:bg-slate-50 active:scale-95 sm:gap-1.5 sm:px-3"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-2xl border border-white/90 bg-white/95 px-2 py-1.5 text-xs font-bold text-[#50484b] shadow-md transition hover:bg-[#f7f2e9] active:scale-95 sm:gap-1.5 sm:px-3"
             >
               <DoorOpen className="h-4 w-4 shrink-0 text-teal-600" />
               <span className="max-w-[66px] truncate sm:max-w-[170px]">
                 {currentRoom.shortName}
               </span>
-              <span className="hidden rounded-full bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-700 sm:inline">
+              <span className="hidden rounded-full bg-[#e4f2e7] px-1.5 py-0.5 text-[10px] font-bold text-teal-700 sm:inline">
                 {currentRoom.occupancy}/{currentRoom.maxCapacity}
               </span>
             </button>
@@ -142,9 +162,9 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
               onClick={onToggleMute}
               aria-pressed={audioMuted}
               aria-label={audioMuted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
-              className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border shadow-md active:scale-95 ${
+              className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[20px] border shadow-md active:scale-95 ${
                 audioMuted
-                  ? 'border-slate-300 bg-slate-100 text-slate-500'
+                  ? 'border-[#eadcc9] bg-slate-100 text-slate-500'
                   : 'border-orange-200 bg-white/95 text-orange-600'
               }`}
             >
@@ -153,7 +173,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
             <button
               type="button"
               onClick={() => onOpenModal('quick_match')}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-teal-600 px-2 text-xs font-bold text-white shadow-md active:scale-95"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-[20px] bg-[#d26488] px-2 text-xs font-bold text-white shadow-md active:scale-95"
             >
               <Users className="h-4 w-4" />
               <span>จับคู่</span>
@@ -163,7 +183,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label="เปิดเมนูฟีเจอร์ทั้งหมด"
-              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-800 shadow-md active:scale-95"
+              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[20px] border border-white bg-white/95 text-[#50484b] shadow-md active:scale-95"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -177,7 +197,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
             <button
               type="button"
               onClick={() => onOpenModal('wardrobe')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-orange-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-md transition hover:bg-orange-50 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border border-orange-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-[#50484b] shadow-md transition hover:bg-orange-50 active:scale-95"
             >
               <Shirt className="h-4 w-4 text-orange-500" />
               <span>แต่งตัว</span>
@@ -186,16 +206,30 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
             <button
               type="button"
               onClick={() => onOpenModal('quick_match')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-600 px-3 py-2 text-xs font-bold text-white shadow-md transition hover:bg-teal-700 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border border-teal-200 bg-[#d26488] px-2.5 py-2 text-xs font-bold text-white shadow-md transition hover:bg-[#d26488] active:scale-95"
             >
               <Users className="h-4 w-4" />
               <span>Quick Match</span>
             </button>
 
+            <button type="button" onClick={() => onOpenModal('games')} className="min-h-[44px] rounded-[20px] border border-amber-200 bg-white/95 px-2.5 text-xs font-bold shadow-md">โต๊ะเกม</button>
+            <button type="button" onClick={() => onOpenModal('activities')} className="min-h-[44px] rounded-[20px] border border-cyan-200 bg-white/95 px-2.5 text-xs font-bold shadow-md">กิจกรรม</button>
+            <button type="button" onClick={() => onOpenModal('live')} className="min-h-[44px] rounded-[20px] border border-indigo-200 bg-white/95 px-2.5 text-xs font-bold shadow-md">เพื่อนออนไลน์</button>
+            <button type="button" aria-label="ตั้งค่าการค้นหาเพื่อน" onClick={() => onOpenModal('discovery_profile')} className="min-h-[44px] rounded-[20px] border border-teal-200 bg-white/95 px-2.5 text-xs font-bold shadow-md">ค้นหาเพื่อน</button>
+
+            <button
+              type="button"
+              onClick={() => onOpenModal('nearby_scan')}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border border-emerald-200 bg-emerald-600 px-2.5 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-95"
+            >
+              <Radar className="h-4 w-4" />
+              <span>สแกนใกล้ฉัน</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onOpenModal('uno')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-md transition hover:bg-amber-50 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border border-amber-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-[#50484b] shadow-md transition hover:bg-[#fffaf2] active:scale-95"
             >
               <Gamepad2 className="h-4 w-4 text-amber-600" />
               <span>UNO</span>
@@ -203,17 +237,8 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
 
             <button
               type="button"
-              onClick={() => onOpenModal('chess')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-md transition hover:bg-indigo-50 active:scale-95"
-            >
-              <Crown className="h-4 w-4 text-indigo-600" />
-              <span>หมากรุก</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => onOpenModal('cafe_coupon')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-md transition hover:bg-rose-50 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border border-rose-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-[#50484b] shadow-md transition hover:bg-rose-50 active:scale-95"
             >
               <Coffee className="h-4 w-4 text-rose-500" />
               <span>คูปอง{claimedCouponsCount > 0 ? ` (${claimedCouponsCount})` : ''}</span>
@@ -222,7 +247,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
             <button
               type="button"
               onClick={() => onOpenModal('safety')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-700 shadow-md transition hover:bg-slate-100 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border border-white bg-white/95 px-2.5 py-2 text-xs font-bold text-[#655a5a] shadow-md transition hover:bg-slate-100 active:scale-95"
               aria-label="ศูนย์ความปลอดภัยและรายงาน"
             >
               <ShieldAlert className="h-4 w-4 text-slate-600" />
@@ -235,9 +260,9 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
               aria-pressed={audioMuted}
               aria-label={audioMuted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
               title={audioMuted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold shadow-md transition active:scale-95 ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[20px] border px-2.5 py-2 text-xs font-bold shadow-md transition active:scale-95 ${
                 audioMuted
-                  ? 'border-slate-300 bg-slate-100 text-slate-500'
+                  ? 'border-[#eadcc9] bg-slate-100 text-slate-500'
                   : 'border-orange-200 bg-white/95 text-orange-600 hover:bg-orange-50'
               }`}
             >
@@ -248,7 +273,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
             <button
               type="button"
               onClick={onResetOnboarding}
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-600 shadow-md transition hover:bg-slate-100 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-[20px] border border-white bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-600 shadow-md transition hover:bg-slate-100 active:scale-95"
               title="ตั้งค่าโปรไฟล์ / เริ่มเดโมใหม่"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -261,36 +286,48 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
         {mobileMenuOpen && (
           <nav
             aria-label="เมนูด่วนมือถือ"
-            className="pointer-events-auto grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-xl md:hidden"
+            className="pointer-events-auto grid grid-cols-3 gap-1.5 rounded-2xl border border-white bg-white/95 p-2 shadow-xl md:hidden"
           >
             <button
               type="button"
               onClick={() => openAndCloseMobileDock('wardrobe')}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-50 px-2 text-xs font-bold text-orange-900"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] bg-orange-50 px-2 text-xs font-bold text-orange-900"
             >
               <Shirt className="h-4 w-4 text-orange-500" />
               <span>แต่งตัว</span>
             </button>
             <button
               type="button"
+              onClick={() => openAndCloseMobileDock('nearby_scan')}
+              className="flex min-h-[44px] items-center justify-center gap-1 rounded-[20px] bg-emerald-50 px-1.5 text-xs font-bold text-emerald-900"
+            >
+              <Radar className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span className="truncate">สแกนใกล้ฉัน</span>
+            </button>
+            <button
+              type="button"
               onClick={() => openAndCloseMobileDock('uno')}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-2 text-xs font-bold text-amber-900"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] bg-[#fffaf2] px-2 text-xs font-bold text-amber-900"
             >
               <Gamepad2 className="h-4 w-4 text-amber-600" />
               <span>UNO</span>
             </button>
+            <button type="button" onClick={() => openAndCloseMobileDock('games')} className="min-h-[44px] rounded-[20px] bg-[#fffaf2] px-2 text-xs font-bold text-amber-900">โต๊ะเกม</button>
+            <button type="button" onClick={() => openAndCloseMobileDock('activities')} className="min-h-[44px] rounded-[20px] bg-cyan-50 px-2 text-xs font-bold text-cyan-900">กิจกรรม</button>
+            <button type="button" onClick={() => openAndCloseMobileDock('live')} className="min-h-[44px] rounded-[20px] bg-indigo-50 px-2 text-xs font-bold text-indigo-900">เพื่อนออนไลน์</button>
+            <button type="button" aria-label="ตั้งค่าการค้นหาเพื่อน" onClick={() => openAndCloseMobileDock('discovery_profile')} className="min-h-[44px] rounded-[20px] bg-[#e4f2e7] px-2 text-xs font-bold text-teal-900">ตั้งค่าค้นหาเพื่อน</button>
             <button
               type="button"
-              onClick={() => openAndCloseMobileDock('chess')}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-indigo-50 px-2 text-xs font-bold text-indigo-900"
+              onClick={() => openAndCloseMobileDock('rooms')}
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] bg-[#e4f2e7] px-2 text-xs font-bold text-teal-900"
             >
-              <Crown className="h-4 w-4 text-indigo-600" />
-              <span>หมากรุก</span>
+              <MapPin className="h-4 w-4 text-teal-600" />
+              <span>แผนที่</span>
             </button>
             <button
               type="button"
               onClick={() => openAndCloseMobileDock('cafe_coupon')}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-rose-50 px-2 text-xs font-bold text-rose-900"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] bg-rose-50 px-2 text-xs font-bold text-rose-900"
             >
               <Coffee className="h-4 w-4 text-rose-500" />
               <span>คูปอง{claimedCouponsCount > 0 ? ` (${claimedCouponsCount})` : ''}</span>
@@ -298,7 +335,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
             <button
               type="button"
               onClick={() => openAndCloseMobileDock('safety')}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-2 text-xs font-bold text-slate-800"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] bg-slate-100 px-2 text-xs font-bold text-[#50484b]"
             >
               <ShieldAlert className="h-4 w-4 text-slate-600" />
               <span>ปลอดภัย</span>
@@ -309,28 +346,71 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
                 setMobileMenuOpen(false);
                 onResetOnboarding();
               }}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-2 text-xs font-bold text-slate-700"
+              className="col-span-3 flex min-h-[44px] items-center justify-center gap-1.5 rounded-[20px] bg-slate-100 px-2 text-xs font-bold text-[#655a5a]"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>ตั้งค่าใหม่</span>
+              <span>ตั้งค่าโปรไฟล์ / เริ่มเดโมใหม่</span>
             </button>
           </nav>
         )}
+
+        {/* Top-Right Compact Mini-Map HUD + Overhead Mood Tag Selector */}
+        <div className={`flex flex-col items-end gap-1.5 ${mobileMenuOpen ? 'hidden md:flex' : ''}`}>
+          <MiniMapWidget
+            currentRoom={currentRoom}
+            mapConfig={mapConfig}
+            portals={roomPortals}
+            npcs={npcs}
+            blockedNpcIds={blockedNpcIds}
+            playerPosition={playerPosition}
+            onOpenWorldMap={() => onOpenModal('rooms')}
+          />
+          <div className="pointer-events-auto">
+            <select
+              aria-label="ป้ายสถานะบนหัวตัวละคร"
+              value={playerMoodTag}
+              onChange={(e) => onSetPlayerMoodTag(e.target.value)}
+              className={`min-h-[44px] w-[124px] truncate rounded-[20px] border px-2 text-[16px] font-bold shadow-md transition focus:outline-none sm:w-[174px] sm:text-xs ${
+                playerMoodTag
+                  ? 'border-teal-500 bg-[#e4f2e7]/95 text-teal-900'
+                  : 'border-white bg-white/95 text-[#655a5a]'
+              }`}
+            >
+              <option value="">💬 ป้ายบนหัว: ซ่อน</option>
+              <option value="พร้อมเล่น UNO">🃏 พร้อมเล่น UNO</option>
+              <option value="โหมดอ่านหนังสือ">📚 โหมดอ่านหนังสือ</option>
+              <option value="หาตี้คาเฟ่">☕ หาตี้คาเฟ่</option>
+              <option value="ทักมาคุยได้">👋 ทักมาคุยได้</option>
+            </select>
+          </div>
+        </div>
       </header>
 
       {/* Bottom Area: Proximity CTA + Collapsible Chat + 360° Thumb Joystick */}
       <div className="flex flex-col gap-2">
-        {/* Proximity Prompt */}
-        {nearbyProp?.interaction && (
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => onInteractProp(nearbyProp.interaction!.type)}
-              className="pointer-events-auto inline-flex min-h-[46px] items-center gap-2 rounded-full border-2 border-white bg-orange-500 px-5 py-2 text-sm font-bold text-white shadow-lg transition hover:bg-orange-600 active:scale-95"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>{nearbyProp.interaction.label}</span>
-            </button>
+        {/* Proximity Prompt (Map Portal and/or Interactive Prop) */}
+        {(nearbyPortal || nearbyProp?.interaction) && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {nearbyPortal && (
+              <button
+                type="button"
+                onClick={() => onTriggerPortal(nearbyPortal)}
+                className="pointer-events-auto inline-flex min-h-[46px] items-center gap-2 rounded-full border-2 border-white bg-indigo-600 px-5 py-2 text-sm font-bold text-white shadow-lg transition hover:bg-indigo-700 active:scale-95"
+              >
+                <DoorOpen className="h-4 w-4" />
+                <span>เดินทางไป {nearbyPortal.label.replace(/^ไป/, '')}</span>
+              </button>
+            )}
+            {nearbyProp?.interaction && (
+              <button
+                type="button"
+                onClick={() => onInteractProp(nearbyProp.interaction!.type)}
+                className="pointer-events-auto inline-flex min-h-[46px] items-center gap-2 rounded-full border-2 border-white bg-[#d26488] px-5 py-2 text-sm font-bold text-white shadow-lg transition hover:bg-[#b95076] active:scale-95"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>{nearbyProp.interaction.label}</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -351,7 +431,7 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
                       onTriggerReaction(emoji);
                       setReactionsOpen(false);
                     }}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-lg transition hover:bg-orange-50 active:scale-90"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[20px] text-lg transition hover:bg-orange-50 active:scale-90"
                     aria-label={`ปล่อยรีแอ็กชัน ${emoji}`}
                   >
                     {emoji}
@@ -364,14 +444,14 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
               <button
                 type="button"
                 onClick={() => onPlayEmote('wave')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-orange-200 bg-white/95 px-2.5 text-xs font-bold text-slate-800 shadow-md transition hover:bg-orange-50 active:scale-95 sm:px-3"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-orange-200 bg-white/95 px-2.5 text-xs font-bold text-[#50484b] shadow-md transition hover:bg-orange-50 active:scale-95 sm:px-3"
               >
                 <span>👋 โบกมือ</span>
               </button>
               <button
                 type="button"
                 onClick={() => onPlayEmote('jump')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-teal-200 bg-white/95 px-2.5 text-xs font-bold text-slate-800 shadow-md transition hover:bg-teal-50 active:scale-95 sm:px-3"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-teal-200 bg-white/95 px-2.5 text-xs font-bold text-[#50484b] shadow-md transition hover:bg-[#e4f2e7] active:scale-95 sm:px-3"
               >
                 <span>🎉 กระโดด</span>
               </button>
@@ -379,10 +459,10 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
                 type="button"
                 onClick={() => setReactionsOpen((prev) => !prev)}
                 aria-expanded={reactionsOpen}
-                className={`inline-flex min-h-[40px] items-center gap-1 rounded-full border px-2.5 text-xs font-bold shadow-md transition active:scale-95 sm:px-3 ${
+                className={`inline-flex min-h-[44px] items-center gap-1 rounded-full border px-2.5 text-xs font-bold shadow-md transition active:scale-95 sm:px-3 ${
                   reactionsOpen
-                    ? 'border-orange-500 bg-orange-500 text-white'
-                    : 'border-amber-200 bg-white/95 text-slate-800 hover:bg-amber-50'
+                    ? 'border-orange-500 bg-[#d26488] text-white'
+                    : 'border-amber-200 bg-white/95 text-[#50484b] hover:bg-[#fffaf2]'
                 }`}
               >
                 <span>✨ รีแอ็ก</span>
@@ -421,14 +501,14 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
                   <button
                     type="button"
                     onClick={() => setDesktopChatExpanded((prev) => !prev)}
-                    className="hidden min-h-[28px] rounded px-1.5 text-[11px] font-medium text-orange-300 hover:bg-white/10 sm:inline-flex sm:items-center"
+                    className="hidden min-h-[44px] rounded-full px-2 text-[11px] font-medium text-orange-300 hover:bg-white/10 sm:inline-flex sm:items-center"
                   >
                     {desktopChatExpanded ? 'ย่อลง' : 'ดูเพิ่ม'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMobileChatOpen(false)}
-                    className="inline-flex min-h-[32px] items-center gap-0.5 rounded px-2 text-[11px] font-semibold text-orange-300 sm:hidden"
+                    className="inline-flex min-h-[44px] items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold text-orange-300 sm:hidden"
                     aria-label="พับกล่องแชต"
                   >
                     <span>พับ</span>
@@ -470,11 +550,11 @@ export const PlazaHud: React.FC<PlazaHudProps> = React.memo(({
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="พิมพ์ทักทาย..."
                   maxLength={80}
-                  className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/25 bg-white/15 px-2.5 text-[16px] text-white placeholder:text-slate-300 focus:border-orange-400 focus:outline-none sm:text-xs"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-[20px] border border-white/25 bg-white/15 px-2.5 text-[16px] text-white placeholder:text-slate-300 focus:border-orange-400 focus:outline-none sm:text-xs"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow hover:bg-orange-600 active:scale-95"
+                  className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[20px] bg-[#d26488] text-white shadow hover:bg-[#b95076] active:scale-95"
                   aria-label="ส่งข้อความแชต"
                 >
                   <Send className="h-4 w-4" />

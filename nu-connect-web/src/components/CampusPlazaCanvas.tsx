@@ -3,6 +3,7 @@ import type {
   AvatarConfig,
   CampusRoom,
   FloatingReaction,
+  MapPortalSpec,
   MapPropInteractionType,
   MapPropSpec,
   MapZonesConfig,
@@ -10,6 +11,7 @@ import type {
   PlayerProfile,
   Point2D,
   RigClipName,
+  RoomId,
 } from '../types';
 import {
   resolveAvailableLayers,
@@ -25,8 +27,10 @@ import {
   type LoadedMapBundle,
 } from '../services/mapLoader';
 import { soundEffects } from '../services/soundEffects';
+import type { RealtimePlayer } from '../services/realtimeAdapter';
 import {
   findNearestInteractableProp,
+  findNearestPortal,
   findPropInteractionStandPoint,
   resolveWorldCollisions,
 } from '../utils/collision';
@@ -51,8 +55,11 @@ interface CampusPlazaCanvasProps {
   rigBundle: LoadedRigBundle | null;
   playerConfig: AvatarConfig;
   playerProfile: PlayerProfile;
+  playerMoodTag?: string;
   currentRoom: CampusRoom;
   playerPosition: Point2D;
+  remotePlayers: RealtimePlayer[];
+  remoteBubbles: Record<string, { text: string; expiresAt: number; roomId: RoomId }>;
   targetPosition: Point2D | null;
   npcs: NpcStudent[];
   blockedNpcIds: string[];
@@ -62,13 +69,17 @@ interface CampusPlazaCanvasProps {
   playerEmote: ActiveRigEmote | null;
   npcEmotes: Record<string, ActiveRigEmote>;
   activeReactions: FloatingReaction[];
+  roomPortals: MapPortalSpec[];
+  roomTransitionAt: number;
   showBones: boolean;
   dpadVectorRef: React.MutableRefObject<Point2D>;
   modalOpen: boolean;
   onPositionCommit: (pos: Point2D, moving: boolean, target: Point2D | null) => void;
   onNearbyPropChange: (prop: MapPropSpec | null) => void;
+  onNearbyPortalChange: (portal: MapPortalSpec | null) => void;
   onSetTargetPosition: (target: Point2D | null) => void;
   onInteractProp: (type: MapPropInteractionType) => void;
+  onTriggerPortal: (portal: MapPortalSpec) => void;
   onSelectNpc: (npc: NpcStudent) => void;
   onPlayerClipChange?: (clip: RigClipName) => void;
   onCancelEmote?: () => void;
@@ -77,7 +88,8 @@ interface CampusPlazaCanvasProps {
 type SortableRenderItem =
   | { kind: 'prop'; sortY: number; prop: MapPropSpec }
   | { kind: 'player'; sortY: number; pos: Point2D; moving: boolean; flipped: boolean }
-  | { kind: 'npc'; sortY: number; npc: NpcStudent };
+  | { kind: 'npc'; sortY: number; npc: NpcStudent }
+  | { kind: 'remote'; sortY: number; player: RealtimePlayer };
 
 interface CachedBubbleLayout {
   lines: string[];
@@ -89,6 +101,7 @@ const BUBBLE_FONT = '600 13px "Prompt", "IBM Plex Sans Thai", system-ui, sans-se
 const NAME_FONT = '700 12px "Prompt", "IBM Plex Sans Thai", system-ui, sans-serif';
 const bubbleLayoutCache = new Map<string, CachedBubbleLayout>();
 const namePillWidthCache = new Map<string, number>();
+const moodPillWidthCache = new Map<string, number>();
 
 function getBubbleLayout(ctx: CanvasRenderingContext2D, text: string): CachedBubbleLayout {
   const cached = bubbleLayoutCache.get(text);
@@ -208,6 +221,16 @@ function drawNamePill(
   ctx.restore();
 }
 
+function validRenderPoint(pos: Point2D, width: number, height: number): boolean {
+  return Number.isFinite(pos.x) && Number.isFinite(pos.y) && pos.x >= 0 && pos.y >= 0 && pos.x <= width && pos.y <= height;
+}
+
+function hashPlayerSeed(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  return Math.abs(hash % 10000) / 1000;
+}
+
 function drawFloatingReaction(
   ctx: CanvasRenderingContext2D,
   anchorX: number,
@@ -269,14 +292,81 @@ function drawFloatingReaction(
   ctx.restore();
 }
 
+function getNpcRoomPosition(npc: NpcStudent, roomId: RoomId): Point2D {
+  return npc.roomPositions?.[roomId] ?? npc.position;
+}
+
+const portalPillWidthCache = new Map<string, number>();
+
+function drawMapPortal(
+  ctx: CanvasRenderingContext2D,
+  portal: MapPortalSpec,
+  isNearby: boolean,
+  elapsedSec: number
+): void {
+  const pulse = 0.85 + 0.15 * Math.sin(elapsedSec * 4.2);
+  const isClub = portal.targetRoomId === 'boardgame_club';
+  const strokeColor = isClub ? '#4F46E5' : '#0D9488';
+  const fillColor = isClub ? 'rgba(99, 102, 241, 0.18)' : 'rgba(13, 148, 136, 0.18)';
+
+  ctx.save();
+  // Ground portal ring
+  ctx.fillStyle = isNearby ? (isClub ? 'rgba(99, 102, 241, 0.30)' : 'rgba(13, 148, 136, 0.30)') : fillColor;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = isNearby ? 3.5 : 2.5;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath();
+  ctx.ellipse(portal.x, portal.y, 46 * pulse, 25 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Floating directional sign pill
+  const arrowMap: Record<MapPortalSpec['directionIcon'], string> = {
+    up: '↑',
+    down: '↓',
+    left: '←',
+    right: '→',
+    door: '🚪',
+  };
+  const labelText = `${arrowMap[portal.directionIcon]} ${portal.label}`;
+  ctx.font = '700 12px "Prompt", "IBM Plex Sans Thai", system-ui, sans-serif';
+  let pillW = portalPillWidthCache.get(labelText);
+  if (pillW === undefined) {
+    pillW = ctx.measureText(labelText).width + 20;
+    portalPillWidthCache.set(labelText, pillW);
+  }
+  const pillH = 26;
+  const hoverOffset = Math.sin(elapsedSec * 3.2) * 3;
+  const boxX = portal.x - pillW / 2;
+  const boxY = portal.y - 44 + hoverOffset;
+
+  ctx.fillStyle = isNearby ? strokeColor : 'rgba(255, 255, 255, 0.96)';
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, pillW, pillH, 999);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isNearby ? '#FFFFFF' : '#0F172A';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(labelText, portal.x, boxY + pillH / 2 + 0.5);
+  ctx.restore();
+}
+
 export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
   mapBundle,
   avatarBundle,
   rigBundle,
   playerConfig,
   playerProfile,
+  playerMoodTag = '',
   currentRoom,
   playerPosition,
+  remotePlayers,
+  remoteBubbles,
   targetPosition,
   npcs,
   blockedNpcIds,
@@ -286,13 +376,17 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
   playerEmote,
   npcEmotes,
   activeReactions,
+  roomPortals,
+  roomTransitionAt,
   showBones,
   dpadVectorRef,
   modalOpen,
   onPositionCommit,
   onNearbyPropChange,
+  onNearbyPortalChange,
   onSetTargetPosition,
   onInteractProp,
+  onTriggerPortal,
   onSelectNpc,
   onPlayerClipChange,
   onCancelEmote,
@@ -317,7 +411,9 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     initialized: false,
   });
   const pendingPropActionRef = useRef<MapPropSpec | null>(null);
+  const pendingPortalActionRef = useRef<MapPortalSpec | null>(null);
   const lastNearbyRef = useRef<MapPropSpec | null>(null);
+  const lastNearbyPortalRef = useRef<MapPortalSpec | null>(null);
   const lastCommitTsRef = useRef<number>(0);
   const wasMovingRef = useRef<boolean>(false);
   const rippleRef = useRef<{ x: number; y: number; bornAt: number } | null>(null);
@@ -340,7 +436,10 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     rigBundle,
     playerConfig,
     playerProfile,
+    playerMoodTag,
     currentRoom,
+    remotePlayers,
+    remoteBubbles,
     npcs,
     blockedNpcIds,
     mutedNpcIds,
@@ -349,11 +448,15 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     playerEmote,
     npcEmotes,
     activeReactions,
+    roomPortals,
+    roomTransitionAt,
     showBones,
     onPositionCommit,
     onNearbyPropChange,
+    onNearbyPortalChange,
     onSetTargetPosition,
     onInteractProp,
+    onTriggerPortal,
     onSelectNpc,
     onPlayerClipChange,
     onCancelEmote,
@@ -365,7 +468,10 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     rigBundle,
     playerConfig,
     playerProfile,
+    playerMoodTag,
     currentRoom,
+    remotePlayers,
+    remoteBubbles,
     npcs,
     blockedNpcIds,
     mutedNpcIds,
@@ -374,11 +480,15 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     playerEmote,
     npcEmotes,
     activeReactions,
+    roomPortals,
+    roomTransitionAt,
     showBones,
     onPositionCommit,
     onNearbyPropChange,
+    onNearbyPortalChange,
     onSetTargetPosition,
     onInteractProp,
+    onTriggerPortal,
     onSelectNpc,
     onPlayerClipChange,
     onCancelEmote,
@@ -405,6 +515,8 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
       playerConfig: pCfg,
       playerProfile: pProf,
       currentRoom: room,
+      remotePlayers: remoteList,
+      remoteBubbles: remoteBubbleMap,
       npcs: npcList,
       blockedNpcIds: blockedIds,
       mutedNpcIds: mutedIds,
@@ -413,6 +525,8 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
       playerEmote: pEmote,
       npcEmotes: nEmotes,
       activeReactions: reactions,
+      roomPortals: portals,
+      roomTransitionAt: transitionAt,
       showBones: showSkeleton,
       onPlayerClipChange: notifyClip,
     } = latestPropsRef.current;
@@ -454,12 +568,19 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     if (mb.backgroundImage) {
       ctx.drawImage(mb.backgroundImage, 0, 0, worldW, worldH);
     } else {
-      drawFallbackBackground(ctx, config);
+      drawFallbackBackground(ctx, config, room.templateId);
     }
 
-    if (room.ambientOverlay && room.id !== 'nu_plaza') {
+    if (room.ambientOverlay && room.templateId !== 'nu_plaza') {
       ctx.fillStyle = room.ambientOverlay;
       ctx.fillRect(0, 0, worldW, worldH);
+    }
+
+    // Draw In-World Map Portals
+    const elapsedSec = now / 1000;
+    const nearbyPortal = lastNearbyPortalRef.current;
+    for (const portal of portals) {
+      drawMapPortal(ctx, portal, nearbyPortal?.id === portal.id, elapsedSec);
     }
 
     // Highlight active nearby interaction zone ring on the ground
@@ -576,16 +697,23 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
         moving: isMoving,
         flipped: facingFlipRef.current,
       },
-      ...visibleNpcs.map((npc) => ({
-        kind: 'npc' as const,
-        sortY: npc.position.y,
-        npc,
+      ...visibleNpcs.map((npc) => {
+        const npcPos = getNpcRoomPosition(npc, room.templateId);
+        return {
+          kind: 'npc' as const,
+          sortY: npcPos.y,
+          npc,
+        };
+      }),
+      ...remoteList.filter(player => player.roomId === room.id && validRenderPoint(player.pos, worldW, worldH)).map(player => ({
+        kind: 'remote' as const,
+        sortY: player.pos.y,
+        player,
       })),
     ];
 
     items.sort((a, b) => a.sortY - b.sortY);
 
-    const elapsedSec = now / 1000;
     for (const item of items) {
       if (item.kind === 'prop') {
         const prop = item.prop;
@@ -622,8 +750,9 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
           );
           ctx.restore();
         }
-      } else {
+      } else if (item.kind === 'npc') {
         const npc = item.npc;
+        const npcPos = getNpcRoomPosition(npc, room.templateId);
         if (ab) {
           const npcCfg =
             npcResolvedConfigCacheRef.current.configs.get(npc.id) ?? npc.avatar;
@@ -641,8 +770,8 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
 
           ctx.save();
           ctx.translate(
-            npc.position.x - ax * AVATAR_WORLD_SCALE,
-            npc.position.y - ay * AVATAR_WORLD_SCALE
+            npcPos.x - ax * AVATAR_WORLD_SCALE,
+            npcPos.y - ay * AVATAR_WORLD_SCALE
           );
           ctx.scale(AVATAR_WORLD_SCALE, AVATAR_WORLD_SCALE);
           drawRiggedAvatar(ctx, ab, rb, npcCfg, {
@@ -655,6 +784,21 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
           });
           ctx.restore();
         }
+      } else if (ab) {
+        const remote = item.player;
+        const remoteCfg: AvatarConfig = {
+          ...remote.avatarConfig,
+          enabledLayerIds: resolveAvailableLayers(remote.avatarConfig.enabledLayerIds, remote.avatarConfig.enabledLayerIds, ab.catalog),
+        };
+        const { x: ax, y: ay } = ab.catalog.anchor;
+        ctx.save();
+        ctx.translate(remote.pos.x - ax * AVATAR_WORLD_SCALE, remote.pos.y - ay * AVATAR_WORLD_SCALE);
+        ctx.scale(AVATAR_WORLD_SCALE, AVATAR_WORLD_SCALE);
+        drawRiggedAvatar(ctx, ab, rb, remoteCfg, {
+          clip: remote.moving ? 'walk' : 'idle', timeSec: elapsedSec,
+          seed: hashPlayerSeed(remote.playerId), showBones: false, loopOneShot: true, qualityScale: 0.5,
+        });
+        ctx.restore();
       }
     }
 
@@ -665,10 +809,11 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     let anyActiveNpcOverride = false;
 
     for (const npc of visibleNpcs) {
+      const npcPos = getNpcRoomPosition(npc, room.templateId);
       drawNamePill(
         ctx,
-        npc.position.x,
-        npc.position.y + 12,
+        npcPos.x,
+        npcPos.y + 12,
         npc.nickname,
         npc.faculty.replace('คณะ', ''),
         false
@@ -677,19 +822,51 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
         const override = npcOverrides[npc.id];
         if (override && override.expiresAt > nowMs) {
           anyActiveNpcOverride = true;
-          drawRoundedSpeechBubble(ctx, npc.position.x, npc.position.y - 134, override.text, '#0D9488');
+          drawRoundedSpeechBubble(ctx, npcPos.x, npcPos.y - 134, override.text, '#0D9488');
         } else {
-          const roomLines = npc.roomSpeechLines?.[room.id];
+          const roomLines = npc.roomSpeechLines?.[room.templateId];
           const activeLines = roomLines && roomLines.length > 0 ? roomLines : npc.speechLines;
           if (activeLines.length > 0) {
             const line = activeLines[linePhase % activeLines.length];
-            drawRoundedSpeechBubble(ctx, npc.position.x, npc.position.y - 134, line, '#4A3129');
+            drawRoundedSpeechBubble(ctx, npcPos.x, npcPos.y - 134, line, '#4A3129');
           }
         }
       }
     }
+    for (const remote of remoteList) {
+      if (remote.roomId !== room.id || !validRenderPoint(remote.pos, worldW, worldH)) continue;
+      drawNamePill(ctx, remote.pos.x, remote.pos.y + 12, remote.nickname, 'ออนไลน์', false);
+      const bubble = remoteBubbleMap[remote.playerId];
+      if (bubble && bubble.roomId === room.id && bubble.expiresAt > nowMs) {
+        drawRoundedSpeechBubble(ctx, remote.pos.x, remote.pos.y - 136, bubble.text, '#D26488');
+      }
+    }
     hadNpcOverrideRef.current = anyActiveNpcOverride;
 
+    const activeMood = latestPropsRef.current.playerMoodTag.trim();
+    if (activeMood) {
+      ctx.save();
+      ctx.font = '700 11px "Prompt", "IBM Plex Sans Thai", system-ui, sans-serif';
+      let cachedMoodW = moodPillWidthCache.get(activeMood);
+      if (cachedMoodW === undefined) {
+        cachedMoodW = Math.min(196, ctx.measureText(activeMood).width + 20);
+        moodPillWidthCache.set(activeMood, cachedMoodW);
+      }
+      const mx = posRef.current.x - cachedMoodW / 2;
+      const my = posRef.current.y - 156;
+      ctx.fillStyle = 'rgba(240, 253, 250, 0.96)';
+      ctx.strokeStyle = '#0D9488';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, cachedMoodW, 22, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#115E59';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(activeMood, posRef.current.x, my + 11.5, cachedMoodW - 12);
+      ctx.restore();
+    }
     drawNamePill(
       ctx,
       posRef.current.x,
@@ -704,7 +881,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
       drawRoundedSpeechBubble(
         ctx,
         posRef.current.x,
-        posRef.current.y - 136,
+        posRef.current.y - (activeMood ? 164 : 136),
         pBubble.text,
         '#E86F1F'
       );
@@ -725,23 +902,44 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
       } else {
         const npc = visibleNpcs.find((n) => n.id === reaction.actorId);
         if (npc) {
+          const npcPos = getNpcRoomPosition(npc, room.templateId);
           const npcHasBubble =
             !mutedSet.has(npc.id) &&
             (Boolean(npcOverrides[npc.id] && npcOverrides[npc.id].expiresAt > nowMs) ||
               npc.speechLines.length > 0);
           drawFloatingReaction(
             ctx,
-            npc.position.x,
-            npc.position.y,
+            npcPos.x,
+            npcPos.y,
             reaction,
             nowMs,
             npcHasBubble
           );
+        } else {
+          const remote = remoteList.find(player => player.playerId === reaction.actorId && player.roomId === room.id);
+          if (remote && validRenderPoint(remote.pos, worldW, worldH)) {
+            const bubble = remoteBubbleMap[remote.playerId];
+            drawFloatingReaction(ctx, remote.pos.x, remote.pos.y, reaction, nowMs, Boolean(bubble && bubble.expiresAt > nowMs));
+          }
         }
       }
     }
 
     ctx.restore();
+
+    // Smooth room transition flash (~400ms) in screen coordinates
+    if (transitionAt > 0) {
+      const fadeAge = nowMs - transitionAt;
+      if (fadeAge >= 0 && fadeAge < 420) {
+        const alpha = Math.max(0, 1 - fadeAge / 420) * 0.55;
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = `rgba(255, 250, 242, ${alpha})`;
+        ctx.fillRect(0, 0, viewW, viewH);
+        ctx.restore();
+      }
+    }
+
     sceneDirtyRef.current = false;
   }, []);
 
@@ -813,10 +1011,12 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
       posRef.current = { ...playerPosition };
       const nearby = findNearestInteractableProp(posRef.current, mapBundle.config.props);
       lastNearbyRef.current = nearby;
+      const nearbyPortal = findNearestPortal(posRef.current, roomPortals);
+      lastNearbyPortalRef.current = nearbyPortal;
       updateCameraImmediate();
     }
     sceneDirtyRef.current = true;
-  }, [playerPosition, mapBundle.config.props, updateCameraImmediate]);
+  }, [playerPosition, mapBundle.config.props, roomPortals, updateCameraImmediate]);
 
   useEffect(() => {
     targetRef.current = targetPosition ? { ...targetPosition } : null;
@@ -830,6 +1030,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
 
   useEffect(() => {
     lastNearbyRef.current = findNearestInteractableProp(posRef.current, mapBundle.config.props);
+    lastNearbyPortalRef.current = findNearestPortal(posRef.current, roomPortals);
     sceneDirtyRef.current = true;
     if (modalOpen) {
       const id = requestAnimationFrame((ts) => renderScene(ts, false));
@@ -841,7 +1042,10 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     rigBundle,
     playerConfig,
     playerProfile,
+    playerMoodTag,
     currentRoom,
+    remotePlayers,
+    remoteBubbles,
     playerPosition,
     npcs,
     blockedNpcIds,
@@ -850,6 +1054,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     npcBubbleOverrides,
     playerEmote,
     npcEmotes,
+    roomPortals,
     showBones,
     modalOpen,
     renderScene,
@@ -873,6 +1078,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
         keysPressedRef.current.add(key);
         targetRef.current = null;
         pendingPropActionRef.current = null;
+        pendingPortalActionRef.current = null;
         sceneDirtyRef.current = true;
       }
     };
@@ -913,10 +1119,13 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
 
       const {
         mapBundle: mb,
+        roomPortals: portals,
         onPositionCommit: commitPos,
         onNearbyPropChange: notifyNearby,
+        onNearbyPortalChange: notifyNearbyPortal,
         onSetTargetPosition: setTarget,
         onInteractProp: interactProp,
+        onTriggerPortal: triggerPortal,
       } = latestPropsRef.current;
 
       const config = mb.config;
@@ -969,6 +1178,17 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
               interactProp(propToOpen.interaction.type);
             }
           }
+          if (pendingPortalActionRef.current) {
+            const portalToTrigger = pendingPortalActionRef.current;
+            pendingPortalActionRef.current = null;
+            const dPortal = Math.hypot(
+              posRef.current.x - portalToTrigger.x,
+              posRef.current.y - portalToTrigger.y
+            );
+            if (dPortal <= portalToTrigger.radius + 16) {
+              triggerPortal(portalToTrigger);
+            }
+          }
         } else {
           const stepDist = Math.min(dist, MOVE_SPEED_PX_PER_SEC * dt);
           const nx = dx / dist;
@@ -991,6 +1211,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
           if (actualStep < stepDist * 0.2 && dist > 14) {
             targetRef.current = null;
             pendingPropActionRef.current = null;
+            pendingPortalActionRef.current = null;
             setTarget(null);
           } else {
             isMoving = true;
@@ -999,11 +1220,17 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
         }
       }
 
-      // Check proximity zone
+      // Check proximity zone & map portals
       const nearby = findNearestInteractableProp(posRef.current, config.props);
       if ((nearby?.id ?? null) !== (lastNearbyRef.current?.id ?? null)) {
         lastNearbyRef.current = nearby;
         notifyNearby(nearby);
+        sceneDirtyRef.current = true;
+      }
+      const nearbyPortal = findNearestPortal(posRef.current, portals);
+      if ((nearbyPortal?.id ?? null) !== (lastNearbyPortalRef.current?.id ?? null)) {
+        lastNearbyPortalRef.current = nearbyPortal;
+        notifyNearbyPortal(nearbyPortal);
         sceneDirtyRef.current = true;
       }
 
@@ -1092,10 +1319,13 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
 
     const {
       blockedNpcIds: blockedIds,
+      currentRoom: room,
       npcs: npcList,
       mapBundle: mb,
+      roomPortals: portals,
       onSelectNpc: selectNpc,
       onInteractProp: interactProp,
+      onTriggerPortal: triggerPortal,
       onSetTargetPosition: setTarget,
     } = latestPropsRef.current;
 
@@ -1103,12 +1333,33 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     const blockedSet = new Set(blockedIds);
     for (const npc of npcList) {
       if (blockedSet.has(npc.id)) continue;
+      const npcPos = getNpcRoomPosition(npc, room.templateId);
       if (
-        Math.abs(wx - npc.position.x) <= 38 &&
-        wy >= npc.position.y - 135 &&
-        wy <= npc.position.y + 22
+        Math.abs(wx - npcPos.x) <= 38 &&
+        wy >= npcPos.y - 135 &&
+        wy <= npcPos.y + 22
       ) {
         selectNpc(npc);
+        return;
+      }
+    }
+
+    // 1b. Check click on Map Portal ring or floating sign
+    for (const portal of portals) {
+      const hitSign = Math.abs(wx - portal.x) <= 95 && wy >= portal.y - 68 && wy <= portal.y + 34;
+      if (hitSign) {
+        const dist = Math.hypot(posRef.current.x - portal.x, posRef.current.y - portal.y);
+        if (dist <= portal.radius) {
+          triggerPortal(portal);
+          return;
+        }
+        const stand = resolveWorldCollisions({ x: portal.x, y: portal.y }, mb.config);
+        pendingPropActionRef.current = null;
+        pendingPortalActionRef.current = portal;
+        targetRef.current = stand;
+        rippleRef.current = { x: stand.x, y: stand.y, bornAt: performance.now() };
+        sceneDirtyRef.current = true;
+        setTarget(stand);
         return;
       }
     }
@@ -1125,6 +1376,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
           return;
         }
         const stand = findPropInteractionStandPoint(prop, mb.config);
+        pendingPortalActionRef.current = null;
         pendingPropActionRef.current = prop;
         targetRef.current = stand;
         rippleRef.current = { x: stand.x, y: stand.y, bornAt: performance.now() };
@@ -1138,6 +1390,7 @@ export const CampusPlazaCanvas: React.FC<CampusPlazaCanvasProps> = React.memo(({
     latestPropsRef.current.onCancelEmote?.();
     const resolvedTarget = resolveWorldCollisions({ x: wx, y: wy }, mb.config);
     pendingPropActionRef.current = null;
+    pendingPortalActionRef.current = null;
     targetRef.current = resolvedTarget;
     rippleRef.current = { x: resolvedTarget.x, y: resolvedTarget.y, bornAt: performance.now() };
     sceneDirtyRef.current = true;

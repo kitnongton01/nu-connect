@@ -1,0 +1,116 @@
+{
+  "world": {
+    "width": 1600,
+    "height": 1000
+  },
+  "background": "map_cafe_bg.png",
+  "spawn": {
+    "x": 260,
+    "y": 660
+  },
+  "walkBounds": {
+    "minX": 140,
+    "maxX": 1460,
+    "minY": 320,
+    "maxY": 900
+  },
+  "props": [
+    {
+      "id": "cafe_counter",
+      "file": "prop_cafe_counter.png",
+      "width": 330,
+      "height": 250,
+      "x": 800,
+      "y": 490,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "collision": {
+        "rx": 105,
+        "ry": 46
+      },
+      "interaction": {
+        "type": "cafe_coupon",
+        "label": "รับคูปองส่วนลดคาเฟ่ท่าโพธิ์",
+        "radius": 165
+      }
+    },
+    {
+      "id": "cafe_uno_table",
+      "file": "prop_cafe_terrace_table.png",
+      "width": 250,
+      "height": 210,
+      "x": 1180,
+      "y": 690,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "collision": {
+        "rx": 76,
+        "ry": 38
+      },
+      "interaction": {
+        "type": "uno",
+        "label": "ตั้งวง UNO โต๊ะคาเฟ่",
+        "radius": 150
+      }
+    },
+    {
+      "id": "cafe_study_table",
+      "file": "prop_cafe_terrace_table.png",
+      "width": 250,
+      "height": 210,
+      "x": 520,
+      "y": 740,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "collision": {
+        "rx": 76,
+        "ry": 38
+      },
+      "interaction": {
+        "type": "quick_match",
+        "label": "ชวนเพื่อนมานั่งชิลคาเฟ่",
+        "radius": 150
+      }
+    },
+    {
+      "id": "cafe_tree_left",
+      "file": "prop_tree.png",
+      "width": 200,
+      "height": 240,
+      "x": 220,
+      "y": 440,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "collision": {
+        "rx": 40,
+        "ry": 22
+      },
+      "interaction": null
+    },
+    {
+      "id": "cafe_tree_right",
+      "file": "prop_tree.png",
+      "width": 200,
+      "height": 240,
+      "x": 1380,
+      "y": 440,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "collision": {
+        "rx": 40,
+        "ry": 22
+      },
+      "interaction": null
+    }
+  ]
+}

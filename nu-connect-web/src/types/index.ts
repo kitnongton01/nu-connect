@@ -137,9 +137,10 @@ export interface MapZonesConfig {
   props: MapPropSpec[];
 }
 
-export type MatchGoalType = 'study' | 'uno' | 'cafe' | 'chess';
+export type MatchGoalType = 'study' | 'uno' | 'cafe';
 
 export interface PlayerProfile {
+  discovery: import('../data/discovery').DiscoveryPreferences;
   nickname: string;
   faculty: string;
   year: string;
@@ -148,10 +149,30 @@ export interface PlayerProfile {
   verifiedDemoEmail: string;
 }
 
-export type RoomId = 'nu_plaza' | 'library_study' | 'boardgame_club';
+export type RoomTemplateId = 'nu_plaza' | 'library_study' | 'boardgame_club' | 'thapho_cafe';
+export type RoomId = RoomTemplateId | string;
+export type NuCampusZoneId = 'royal_monument' | 'health_hospital' | 'qs_library' | 'hum_bec_soc' | 'sci_eng_arch' | 'gate4_thapho';
+
+export interface MapPortalSpec {
+  id: string;
+  label: string;
+  targetRoomId: RoomId;
+  x: number;
+  y: number;
+  radius: number;
+  directionIcon: 'up' | 'down' | 'left' | 'right' | 'door';
+  spawnPoint?: Point2D;
+}
 
 export interface CampusRoom {
   id: RoomId;
+  templateId: RoomTemplateId;
+  zoneId: NuCampusZoneId;
+  vibeTag?: string;
+  isCustom?: boolean;
+  createdBy?: string;
+  expiresAt?: number | null;
+  gpsVerifiedCampus?: boolean;
   name: string;
   shortName: string;
   subtitle: string;
@@ -162,6 +183,11 @@ export interface CampusRoom {
   maxCapacity: number;
   bannerText: string;
   ambientOverlay: string;
+  mapJsonFile: string;
+  activityBadge: string;
+  interestTags: string[];
+  recommendedGoals: MatchGoalType[];
+  worldMapPos: Point2D;
   featuredNpcs?: string[];
 }
 
@@ -174,6 +200,7 @@ export interface NpcStudent {
   hobbies: string[];
   goal: MatchGoalType;
   position: Point2D;
+  roomPositions?: Partial<Record<RoomId, Point2D>>;
   avatar: AvatarConfig;
   preferredLayers?: string[];
   speechLines: string[];
@@ -187,8 +214,9 @@ export interface MatchGoal {
   title: string;
   subtitle: string;
   targetZoneId: string;
+  targetRoomId: RoomId;
   targetPoint: Point2D;
-  actionType: MapPropInteractionType | 'chess';
+  actionType: MapPropInteractionType;
   actionLabel: string;
 }
 
@@ -224,6 +252,13 @@ export interface UnoPlayer {
   isHuman: boolean;
   hand: UnoCard[];
   saidUno: boolean;
+  score: number;
+}
+
+export interface UnoActionBanner {
+  id: number;
+  text: string;
+  tone: 'skip' | 'reverse' | 'draw2' | 'wild4' | 'wild' | 'uno' | 'catch' | 'win';
 }
 
 export interface UnoGameState {
@@ -234,55 +269,16 @@ export interface UnoGameState {
   drawPile: UnoCard[];
   discardPile: UnoCard[];
   activeColor: UnoColor;
+  pendingDrawCount: number;
+  stackingEnabled: boolean;
+  drawnPlayableCardId: string | null;
   pendingUnoPenaltyPlayerId: string | null;
+  catchableBotId: string | null;
+  roundPointsWon: number;
+  lastBanner: UnoActionBanner | null;
   winnerId: string | null;
   lastActionText: string;
   turnCount: number;
-}
-
-export type ChessColor = 'w' | 'b';
-export type ChessPieceType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
-
-export interface ChessPiece {
-  color: ChessColor;
-  type: ChessPieceType;
-}
-
-export interface ChessSquare {
-  row: number;
-  col: number;
-}
-
-export interface ChessMove {
-  from: ChessSquare;
-  to: ChessSquare;
-  promotion?: Exclude<ChessPieceType, 'K' | 'P'>;
-  isCapture?: boolean;
-  isCastle?: 'K' | 'Q';
-  isEnPassant?: boolean;
-}
-
-export interface ChessCastlingRights {
-  wK: boolean;
-  wQ: boolean;
-  bK: boolean;
-  bQ: boolean;
-}
-
-export interface ChessGameState {
-  board: Array<Array<ChessPiece | null>>;
-  turn: ChessColor;
-  castling: ChessCastlingRights;
-  enPassantTarget: ChessSquare | null;
-  halfMoveClock: number;
-  fullMoveNumber: number;
-  status: 'playing' | 'check' | 'checkmate' | 'stalemate' | 'draw';
-  winner: ChessColor | null;
-  capturedByWhite: ChessPiece[];
-  capturedByBlack: ChessPiece[];
-  lastMove: ChessMove | null;
-  lastActionText: string;
-  moveNotations: string[];
 }
 
 export interface CafeCoupon {
@@ -309,6 +305,10 @@ export interface ChatMessage {
 }
 
 export type ModalName =
+  | 'games'
+  | 'activities'
+  | 'live'
+  | 'discovery_profile'
   | 'wardrobe'
   | 'quick_match'
   | 'uno'
@@ -316,8 +316,39 @@ export type ModalName =
   | 'safety'
   | 'npc_profile'
   | 'rooms'
-  | 'chess'
+  | 'nearby_scan'
   | null;
+
+export type GeoPermissionState = 'prompt' | 'granted' | 'denied' | 'unsupported';
+export type GeoScanSource = 'gps' | 'demo_campus';
+
+export interface GeoConsentRecord {
+  accepted: boolean;
+  consentLocationTemp: boolean;
+  consentPublicSafety: boolean;
+  mode: GeoScanSource;
+  updatedAt: number;
+}
+
+export interface GeoCoordinates {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+  timestamp: number;
+}
+
+export interface NearbyScannedPerson {
+  npc: NpcStudent;
+  distanceMeters: number;
+  approxDistanceText: string;
+  bearingDeg: number;
+  compatPercent: number;
+  matchedHobbies: string[];
+  roomId: RoomId;
+  roomName: string;
+  latitude: number;
+  longitude: number;
+}
 
 export interface SafetyRecord {
   blockedNpcIds: string[];
@@ -359,6 +390,7 @@ export interface NuConnectQaHook {
     playerProfile: PlayerProfile;
     nearbyPropId: string | null;
     nearbyInteractionType: MapPropInteractionType | null;
+    nearbyPortalId: string | null;
     avatarCatalogLoaded: boolean;
     mapAssetsLoaded: boolean;
     mapAssetStats: {
@@ -389,7 +421,39 @@ export interface NuConnectQaHook {
   };
   switchRoom: (roomId: RoomId, password?: string) => { ok: boolean; error?: string };
   openNpcProfile: (npcId: string) => boolean;
-  getChessState: () => ChessGameState;
+  getMapState: () => {
+    currentRoomId: RoomId;
+    mapBackground: string;
+    propCount: number;
+    portalCount: number;
+    nearbyPortalId: string | null;
+  };
+  openWorldMap: () => void;
+  getCampusZones: () => Array<{id:NuCampusZoneId;name:string;shortName:string;facultiesLabel:string;pinPos:Point2D;accentColor:string;defaultTemplateId:RoomTemplateId;suggestedTags:string[]}>;
+  createCustomRoom: (payload: CampusRoom) => boolean;
+  setPlayerMoodTag: (tag:string)=>void;
+  getPlayerMoodTag: ()=>string;
+  travelToRoom: (roomId: RoomId, password?: string) => { ok: boolean; error?: string };
+  openNearbyScan: () => void;
+  getGeoState: () => {
+    consent: GeoConsentRecord;
+    permissionState: GeoPermissionState;
+    coords: GeoCoordinates | null;
+    lastErrorCode: number | null;
+    isScanning: boolean;
+    watching: boolean;
+    radiusMeters: number;
+    scannedCount: number;
+  };
+  revokeGeoConsent: () => void;
+  getRoomRecommendations: (tags?: string[]) => Array<{
+    roomId: RoomId;
+    shortName: string;
+    matchPercent: number;
+    matchedTags: string[];
+    matchesFilter: boolean;
+    isTopMatch: boolean;
+  }>;
   getRigStatus: () => RigStatus;
   playEmote: (clip: RigClipName) => void;
   setShowBones: (enabled: boolean) => void;

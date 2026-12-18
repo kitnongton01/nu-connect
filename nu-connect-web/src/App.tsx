@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  AvatarConfig,
-  ChatMessage,
-  ChessGameState,
   FloatingReaction,
+  GeoConsentRecord,
+  GeoCoordinates,
+  GeoPermissionState,
+  GeoScanSource,
+  MapPortalSpec,
   MapPropInteractionType,
   MapPropSpec,
   ModalName,
@@ -17,16 +19,13 @@ import type {
 } from './types';
 import {
   CAMPUS_ROOMS,
-  DEFAULT_PLAYER_AVATAR,
-  DEFAULT_PLAYER_PROFILE,
+  NU_CAMPUS_ZONES,
   INITIAL_CHAT_MESSAGES,
   MOCK_NPCS,
   QUICK_EMOJIS,
+  ROOM_PORTALS,
 } from './data/mockCampusData';
-import {
-  loadAvatarBundle,
-  type LoadedAvatarBundle,
-} from './services/avatarLoader';
+import { usePlayer } from './hooks/usePlayer';
 import {
   DEFAULT_RIG_BONES,
   loadAvatarRigBundle,
@@ -34,17 +33,33 @@ import {
 } from './services/avatarRig';
 import {
   FALLBACK_MAP_ZONES,
+  FALLBACK_ROOM_MAP_ZONES,
+  getCachedMapBundle,
   loadMapBundle,
   type LoadedMapBundle,
 } from './services/mapLoader';
-import { MockRealtimeAdapter } from './services/realtimeAdapter';
+import type { RealtimeAdapter } from './services/realtimeAdapter';
+import { useRoomChat } from './hooks/useRoomChat';
 import { soundEffects } from './services/soundEffects';
 import {
+  DEFAULT_GEO_CONSENT,
+  NU_CAMPUS_CENTER,
+  buildNearbyMockStudents,
+  clearGeoConsent,
+  queryGeoPermissionState,
+  readGeoConsent,
+  requestCurrentPosition,
+  startWatchingPosition,
+  stopWatchingPosition,
+  writeGeoConsent,
+} from './services/geolocationService';
+import {
   findNearestInteractableProp,
+  findNearestPortal,
   resolveWorldCollisions,
 } from './utils/collision';
+import { rankRoomsByInterests } from './utils/roomMatching';
 import { createInitialUnoState } from './utils/unoEngine';
-import { createInitialChessState } from './utils/chessEngine';
 import {
   CampusPlazaCanvas,
   type ActiveRigEmote,
@@ -54,48 +69,20 @@ import { PlazaHud } from './components/PlazaHud';
 import { OnboardingModal } from './components/modals/OnboardingModal';
 import { NpcProfileModal } from './components/modals/NpcProfileModal';
 import { RoomSwitcherModal } from './components/modals/RoomSwitcherModal';
-import { ChessModal } from './components/modals/ChessModal';
 import { WardrobeModal } from './components/modals/WardrobeModal';
 import { QuickMatchModal } from './components/modals/QuickMatchModal';
 import { UnoPartyModal } from './components/modals/UnoPartyModal';
 import { CafeCouponModal } from './components/modals/CafeCouponModal';
 import { SafetyModal } from './components/modals/SafetyModal';
+import { NearbyScanModal } from './components/modals/NearbyScanModal';
+import { DiscoveryProfileModal } from './components/modals/DiscoveryProfileModal';
 
-const STORAGE_ONBOARDING_KEY = 'nu_connect_onboarding_v1';
-
-interface StoredOnboardingData {
-  completed: boolean;
-  profile: PlayerProfile;
-  presetId?: string;
-}
-
-function readStoredOnboarding(): StoredOnboardingData | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_ONBOARDING_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredOnboardingData;
-    if (parsed && parsed.completed && parsed.profile?.nickname) {
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredOnboarding(data: StoredOnboardingData | null): void {
-  try {
-    if (!data) {
-      window.localStorage.removeItem(STORAGE_ONBOARDING_KEY);
-    } else {
-      window.localStorage.setItem(STORAGE_ONBOARDING_KEY, JSON.stringify(data));
-    }
-  } catch {
-    // Ignore storage quota/privacy restrictions
-  }
-}
+const GameHub = lazy(() => import('./games/GameHub').then(m => ({ default: m.GameHub })));
+const ActivityHub = lazy(() => import('./activities/ActivityHub').then(m => ({ default: m.ActivityHub })));
+const Online = lazy(() => import('./Online'));
 
 const INITIAL_MAP_BUNDLE: LoadedMapBundle = {
+  roomId: 'nu_plaza',
   config: FALLBACK_MAP_ZONES,
   backgroundImage: null,
   propImages: new Map(),
@@ -109,24 +96,24 @@ const INITIAL_MAP_BUNDLE: LoadedMapBundle = {
 };
 
 export function App() {
-  const initialStored = useMemo(() => readStoredOnboarding(), []);
-
-  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => !initialStored);
-  const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(
-    () => initialStored?.profile ?? DEFAULT_PLAYER_PROFILE
-  );
-
-  const [avatarBundle, setAvatarBundle] = useState<LoadedAvatarBundle | null>(null);
   const [rigBundle, setRigBundle] = useState<LoadedRigBundle | null>(null);
   const [mapBundle, setMapBundle] = useState<LoadedMapBundle>(INITIAL_MAP_BUNDLE);
-  const [playerConfig, setPlayerConfig] = useState<AvatarConfig>(DEFAULT_PLAYER_AVATAR);
   const [showBones, setShowBones] = useState<boolean>(false);
 
+  const [rooms, setRooms] = useState<typeof CAMPUS_ROOMS>(() => {
+    try { const saved=JSON.parse(localStorage.getItem('nu_connect_custom_rooms_v1')||'[]'); return [...CAMPUS_ROOMS,...(Array.isArray(saved)?saved.filter((r:any)=>r?.isCustom&&(!r.expiresAt||r.expiresAt>Date.now())):[])]; } catch { return CAMPUS_ROOMS; }
+  });
+  const roomsRef=useRef(rooms); roomsRef.current=rooms;
+  const [playerMoodTag,setPlayerMoodTag]=useState<string>('');
+  const playerMoodTagRef=useRef(playerMoodTag); playerMoodTagRef.current=playerMoodTag;
   const [currentRoomId, setCurrentRoomId] = useState<RoomId>('nu_plaza');
   const [unlockedRoomIds, setUnlockedRoomIds] = useState<RoomId[]>([
     'nu_plaza',
     'library_study',
+    'thapho_cafe',
   ]);
+  const [roomTransitionAt, setRoomTransitionAt] = useState<number>(0);
+  const [roomTransitionBanner, setRoomTransitionBanner] = useState<string | null>(null);
 
   const [playerPosition, setPlayerPosition] = useState<Point2D>(
     FALLBACK_MAP_ZONES.spawn
@@ -134,11 +121,11 @@ export function App() {
   const [targetPosition, setTargetPosition] = useState<Point2D | null>(null);
   const [isMoving, setIsMoving] = useState(false);
   const [nearbyProp, setNearbyProp] = useState<MapPropSpec | null>(null);
+  const [nearbyPortal, setNearbyPortal] = useState<MapPortalSpec | null>(null);
 
   const [activeModal, setActiveModal] = useState<ModalName>(null);
   const [selectedNpc, setSelectedNpc] = useState<NpcStudent>(MOCK_NPCS[0]);
   const [safetyTargetNpc, setSafetyTargetNpc] = useState<NpcStudent | null>(null);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT_MESSAGES);
   const [playerBubble, setPlayerBubble] = useState<ActiveSpeechBubble | null>(null);
   const [npcBubbleOverrides, setNpcBubbleOverrides] = useState<
     Record<string, ActiveSpeechBubble>
@@ -154,17 +141,47 @@ export function App() {
     reports: [],
   });
   const [unoState, setUnoState] = useState<UnoGameState>(() => createInitialUnoState());
-  const [chessState, setChessState] = useState<ChessGameState>(() =>
-    createInitialChessState()
-  );
-  const [chessHistory, setChessHistory] = useState<ChessGameState[]>([]);
+
+  // Geolocation & Nearby Radar State (NEVER calls navigator.geolocation before user consent)
+  const [geoConsent, setGeoConsent] = useState<GeoConsentRecord>(() => readGeoConsent());
+  const [demoCampusActive, setDemoCampusActive] = useState<boolean>(false);
+  const [geoPermissionState, setGeoPermissionState] = useState<GeoPermissionState>('prompt');
+  const [geoScanSource, setGeoScanSource] = useState<GeoScanSource>('gps');
+  const [geoCoords, setGeoCoords] = useState<GeoCoordinates | null>(null);
+  const [geoLastErrorCode, setGeoLastErrorCode] = useState<number | null>(null);
+  const [geoIsScanning, setGeoIsScanning] = useState<boolean>(false);
+  const [geoWatching, setGeoWatching] = useState<boolean>(false);
+  const [geoRadiusMeters, setGeoRadiusMeters] = useState<number>(500);
+  const [geoOnlyMatching, setGeoOnlyMatching] = useState<boolean>(false);
 
   const dpadVectorRef = useRef<Point2D>({ x: 0, y: 0 });
-  const realtimeRef = useRef<MockRealtimeAdapter | null>(null);
+  const geoWatchIdRef = useRef<number | null>(null);
+  const currentRoomIdRef = useRef<RoomId>(currentRoomId);
+  currentRoomIdRef.current = currentRoomId;
+  const realtimeRef = useRef<RealtimeAdapter | null>(null);
+  const realtimePlayerIdRef = useRef('');
+  if (!realtimePlayerIdRef.current) {
+    try {
+      realtimePlayerIdRef.current = sessionStorage.getItem('nu_connect_realtime_player_id') || crypto.randomUUID();
+      sessionStorage.setItem('nu_connect_realtime_player_id', realtimePlayerIdRef.current);
+    } catch { realtimePlayerIdRef.current = `player_${Math.random().toString(36).slice(2, 12)}`; }
+  }
   const bubbleTimerRef = useRef<number | null>(null);
   const emoteTimerRef = useRef<number | null>(null);
+  const roomBannerTimerRef = useRef<number | null>(null);
   const reactionTimersRef = useRef<number[]>([]);
   const activeRigClipRef = useRef<RigClipName>('idle');
+
+  const showPlayerSpeech = useCallback((text: string) => {
+    setPlayerBubble({ text, expiresAt: Date.now() + 4500 });
+    if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = window.setTimeout(() => setPlayerBubble(null), 4500);
+  }, []);
+
+  const {
+    playerConfig, setPlayerConfig, avatarBundle, playerProfile, onboardingOpen,
+    handleSelectAvatarPreset, handleCompleteOnboarding, resetOnboarding, updatePlayerProfile,
+  } = usePlayer(showPlayerSpeech);
 
   const spawnReaction = useCallback(
     (emoji: string, actorId = 'player', broadcast = true, playSfx = true) => {
@@ -187,7 +204,7 @@ export function App() {
         soundEffects.playReaction();
       }
       if (broadcast && actorId === 'player') {
-        realtimeRef.current?.broadcastReaction(actorId, cleanEmoji);
+        realtimeRef.current?.broadcastReaction(realtimePlayerIdRef.current, cleanEmoji);
       }
       const timerId = window.setTimeout(() => {
         setActiveReactions((prev) => prev.filter((item) => item.id !== id));
@@ -198,36 +215,27 @@ export function App() {
     []
   );
 
+  const { chatMessages, appendMessage, remotePlayers, remoteBubbles } = useRoomChat({
+    currentRoomId, unlockedRoomIds, rooms, initialMessages: INITIAL_CHAT_MESSAGES,
+    realtimeRef, spawnReaction, playerId: realtimePlayerIdRef.current,
+    nickname: playerProfile.nickname, avatarConfig: playerConfig,
+    position: playerPosition, moving: isMoving,
+  });
+
   const currentRoom = useMemo(
-    () => CAMPUS_ROOMS.find((r) => r.id === currentRoomId) ?? CAMPUS_ROOMS[0],
-    [currentRoomId]
+    () => rooms.find((r) => r.id === currentRoomId) ?? rooms[0],
+    [currentRoomId,rooms]
   );
 
-  // Load Avatar & Map assets dynamically
+  const currentRoomPortals = useMemo(
+    () => ROOM_PORTALS[currentRoom.templateId] ?? [],
+    [currentRoom]
+  );
+
+  // Load Plan C map and rig assets dynamically; usePlayer owns the avatar catalog.
   useEffect(() => {
     let active = true;
-    loadAvatarBundle()
-      .then((bundle) => {
-        if (!active) return;
-        setAvatarBundle(bundle);
-        if (initialStored?.presetId) {
-          const preset = bundle.catalog.presets.find(
-            (p) => p.id === initialStored.presetId
-          );
-          if (preset) {
-            setPlayerConfig((prev) => ({
-              ...prev,
-              presetId: preset.id,
-              enabledLayerIds: [...preset.layers],
-            }));
-          }
-        }
-      })
-      .catch(() => {
-        // Error state handled inside AvatarCanvas as well
-      });
-
-    loadMapBundle().then((bundle) => {
+    loadMapBundle('nu_plaza').then((bundle) => {
       if (!active) return;
       setMapBundle(bundle);
       setPlayerPosition((prev) => resolveWorldCollisions(prev, bundle.config));
@@ -240,45 +248,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [initialStored]);
-
-  // Connect MockRealtimeAdapter (with local BroadcastChannel multi-tab sync)
-  useEffect(() => {
-    const adapter = new MockRealtimeAdapter();
-    realtimeRef.current = adapter;
-    adapter.connect({
-      onChatMessage: (msg) => {
-        setChatMessages((prev) => [...prev.slice(-35), msg]);
-      },
-      onPlayerPosition: () => {
-        // Hook for syncing presence across clients
-      },
-      onRemoteRoomChange: (senderName, roomId) => {
-        const room = CAMPUS_ROOMS.find((r) => r.id === roomId);
-        if (!room) return;
-        setChatMessages((prev) => [
-          ...prev.slice(-35),
-          {
-            id: `msg_tab_${Date.now()}`,
-            senderId: 'system',
-            senderName: 'ซิงก์ข้ามแท็บ',
-            text: `${senderName} ย้ายไปที่ห้อง "${room.name}"`,
-            timestamp: Date.now(),
-            isSystem: true,
-            isMock: true,
-            roomId,
-          },
-        ]);
-      },
-      onRemoteReaction: (actorId, emoji) => {
-        spawnReaction(emoji, actorId, false, false);
-      },
-    });
-    return () => {
-      adapter.disconnect();
-      realtimeRef.current = null;
-    };
-  }, [spawnReaction]);
+  }, []);
 
   useEffect(() => {
     const stopUnlock = soundEffects.initUnlockListeners();
@@ -294,27 +264,197 @@ export function App() {
       if (emoteTimerRef.current !== null) {
         window.clearTimeout(emoteTimerRef.current);
       }
+      if (roomBannerTimerRef.current !== null) {
+        window.clearTimeout(roomBannerTimerRef.current);
+      }
       reactionTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
       reactionTimersRef.current = [];
+      stopWatchingPosition(geoWatchIdRef.current);
+      geoWatchIdRef.current = null;
     };
   }, []);
 
-  const showPlayerSpeech = useCallback((text: string) => {
-    setPlayerBubble({ text, expiresAt: Date.now() + 4500 });
-    if (bubbleTimerRef.current !== null) {
-      window.clearTimeout(bubbleTimerRef.current);
-    }
-    bubbleTimerRef.current = window.setTimeout(() => {
-      setPlayerBubble(null);
-    }, 4500);
+  // Safely inspect browser Geolocation permission status on mount (never triggers location prompt)
+  useEffect(() => {
+    let active = true;
+    void queryGeoPermissionState().then((perm) => {
+      if (active) setGeoPermissionState(perm);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const stopGeoWatch = useCallback(() => {
+    if (geoWatchIdRef.current !== null) {
+      stopWatchingPosition(geoWatchIdRef.current);
+      geoWatchIdRef.current = null;
+    }
+    setGeoWatching(false);
+  }, []);
+
+  const performGpsScan = useCallback(
+    async (lowPower = false) => {
+      setGeoIsScanning(true);
+      setGeoLastErrorCode(null);
+      try {
+        const coords = await requestCurrentPosition({
+          enableHighAccuracy: !lowPower,
+          timeout: lowPower ? 10000 : 7500,
+          maximumAge: 15000,
+        });
+        setGeoCoords(coords);
+        setGeoPermissionState('granted');
+        setGeoLastErrorCode(null);
+      } catch (err) {
+        stopGeoWatch();
+        const errCode =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? Number((err as { code: number }).code)
+            : -1;
+        setGeoLastErrorCode(errCode);
+        if (errCode === 1) {
+          setGeoPermissionState('denied');
+        } else if (errCode === -1) {
+          setGeoPermissionState('unsupported');
+        }
+      } finally {
+        setGeoIsScanning(false);
+      }
+    },
+    [stopGeoWatch]
+  );
+
+  // Ensure watchPosition is stopped immediately whenever leaving NearbyScanModal
+  useEffect(() => {
+    if (activeModal !== 'nearby_scan' && geoWatchIdRef.current !== null) {
+      stopWatchingPosition(geoWatchIdRef.current);
+      geoWatchIdRef.current = null;
+      setGeoWatching(false);
+    }
+    if (
+      activeModal === 'nearby_scan' &&
+      geoConsent.accepted &&
+      geoScanSource === 'gps' &&
+      !geoCoords &&
+      !geoIsScanning &&
+      geoLastErrorCode === null
+    ) {
+      void performGpsScan(false);
+    }
+  }, [
+    activeModal,
+    geoConsent.accepted,
+    geoCoords,
+    geoIsScanning,
+    geoLastErrorCode,
+    geoScanSource,
+    performGpsScan,
+  ]);
+
+  const handleAcceptGpsConsent = useCallback(() => {
+    const nextConsent: GeoConsentRecord = {
+      accepted: true,
+      consentLocationTemp: true,
+      consentPublicSafety: true,
+      mode: 'gps',
+      updatedAt: Date.now(),
+    };
+    writeGeoConsent(nextConsent);
+    setGeoConsent(nextConsent);
+    setDemoCampusActive(false);
+    setGeoScanSource('gps');
+    void performGpsScan(false);
+  }, [performGpsScan]);
+
+  const handleUseDemoCampus = useCallback(() => {
+    stopGeoWatch();
+    setGeoCoords(null);
+    setGeoLastErrorCode(null);
+    setGeoIsScanning(false);
+    setGeoScanSource('demo_campus');
+    setDemoCampusActive(true);
+  }, [stopGeoWatch]);
+
+  const handleRevokeGeoConsent = useCallback(() => {
+    stopGeoWatch();
+    clearGeoConsent();
+    setGeoConsent({ ...DEFAULT_GEO_CONSENT });
+    setDemoCampusActive(false);
+    setGeoCoords(null);
+    setGeoLastErrorCode(null);
+    setGeoIsScanning(false);
+    setGeoScanSource('gps');
+  }, [stopGeoWatch]);
+
+  const handleToggleGeoWatch = useCallback(() => {
+    if (geoWatching) {
+      stopGeoWatch();
+      return;
+    }
+    if (!geoConsent.accepted || geoScanSource !== 'gps') return;
+    setGeoLastErrorCode(null);
+    const id = startWatchingPosition(
+      (coords) => {
+        setGeoCoords(coords);
+        setGeoPermissionState('granted');
+        setGeoLastErrorCode(null);
+      },
+      (code) => {
+        setGeoLastErrorCode(code);
+        if (code === 1) setGeoPermissionState('denied');
+        stopGeoWatch();
+      }
+    );
+    if (id !== null) {
+      geoWatchIdRef.current = id;
+      setGeoWatching(true);
+    }
+  }, [geoConsent.accepted, geoScanSource, geoWatching, stopGeoWatch]);
+
+  const nearbyScanOutput = useMemo(() => {
+    if (!geoConsent.accepted && !demoCampusActive) {
+      return { people: [], distanceFromCampusKm: null };
+    }
+    if (geoScanSource === 'gps' && !geoCoords) {
+      return { people: [], distanceFromCampusKm: null };
+    }
+    const anchor: GeoCoordinates =
+      geoScanSource === 'gps' && geoCoords
+        ? geoCoords
+        : {
+            latitude: NU_CAMPUS_CENTER.latitude,
+            longitude: NU_CAMPUS_CENTER.longitude,
+            accuracy: 25,
+            timestamp: Date.now(),
+          };
+    return buildNearbyMockStudents(
+      anchor,
+      geoScanSource,
+      playerProfile,
+      MOCK_NPCS,
+      rooms,
+      safetyRecord.blockedNpcIds,
+      geoRadiusMeters,
+      geoOnlyMatching
+    );
+  }, [
+    demoCampusActive,
+    geoConsent.accepted,
+    geoCoords,
+    geoOnlyMatching,
+    geoRadiusMeters,
+    geoScanSource,
+    playerProfile,
+    safetyRecord.blockedNpcIds,
+  ]);
 
   const handleSendChat = useCallback(
     (rawText: string) => {
       const text = rawText.trim();
       if (!text) return;
       realtimeRef.current?.sendChatMessage(
-        'player',
+        realtimePlayerIdRef.current,
         `${playerProfile.nickname} (${playerProfile.faculty.replace('คณะ', '')})`,
         text,
         currentRoomId
@@ -368,7 +508,7 @@ export function App() {
       setPlayerPosition(pos);
       setIsMoving(moving);
       setTargetPosition(target);
-      realtimeRef.current?.broadcastPosition('player', pos);
+      realtimeRef.current?.broadcastPosition(realtimePlayerIdRef.current, pos, currentRoomIdRef.current, moving);
     },
     [handleCancelEmote]
   );
@@ -382,22 +522,6 @@ export function App() {
     setActiveModal('npc_profile');
   }, []);
 
-  const handleSelectAvatarPreset = useCallback(
-    (presetId: string): boolean => {
-      if (!avatarBundle) return false;
-      const preset = avatarBundle.catalog.presets.find((p) => p.id === presetId);
-      if (!preset) return false;
-      setPlayerConfig((prev) => ({
-        ...prev,
-        presetId: preset.id,
-        enabledLayerIds: [...preset.layers],
-      }));
-      soundEffects.playClick();
-      return true;
-    },
-    [avatarBundle]
-  );
-
   const handleTeleport = useCallback(
     (x: number, y: number): Point2D => {
       const resolved = resolveWorldCollisions({ x, y }, mapBundle.config);
@@ -405,40 +529,28 @@ export function App() {
       setIsMoving(false);
       setPlayerPosition(resolved);
       setNearbyProp(findNearestInteractableProp(resolved, mapBundle.config.props));
+      setNearbyPortal(findNearestPortal(resolved, currentRoomPortals));
       return resolved;
     },
-    [mapBundle.config]
-  );
-
-  const handleCompleteOnboarding = useCallback(
-    (partialOrFull?: Partial<PlayerProfile>): PlayerProfile => {
-      const nextProfile: PlayerProfile = {
-        ...playerProfile,
-        ...partialOrFull,
-      };
-      setPlayerProfile(nextProfile);
-      setOnboardingOpen(false);
-      writeStoredOnboarding({
-        completed: true,
-        profile: nextProfile,
-        presetId: playerConfig.presetId,
-      });
-      showPlayerSpeech(`สวัสดี! เรา${nextProfile.nickname} เข้าลาน มน. แล้ว 👋`);
-      soundEffects.playSuccess();
-      return nextProfile;
-    },
-    [playerConfig.presetId, playerProfile, showPlayerSpeech]
+    [currentRoomPortals, mapBundle.config]
   );
 
   const handleResetOnboarding = useCallback(() => {
-    writeStoredOnboarding(null);
+    resetOnboarding();
     setActiveModal(null);
-    setOnboardingOpen(true);
-  }, []);
+  }, [resetOnboarding]);
+
+  const saveDiscoveryPreferences = useCallback((discovery: PlayerProfile['discovery']) => {
+    updatePlayerProfile({ discovery });
+  }, [updatePlayerProfile]);
 
   const handleSwitchRoom = useCallback(
-    (roomId: RoomId, password?: string): { ok: boolean; error?: string } => {
-      const room = CAMPUS_ROOMS.find((r) => r.id === roomId);
+    (
+      roomId: RoomId,
+      password?: string,
+      spawnOverride?: Point2D
+    ): { ok: boolean; error?: string } => {
+      const room = roomsRef.current.find((r) => r.id === roomId);
       if (!room) return { ok: false, error: 'ไม่พบห้องที่เลือก' };
 
       if (room.isPrivate && !unlockedRoomIds.includes(room.id)) {
@@ -454,9 +566,63 @@ export function App() {
       }
 
       setCurrentRoomId(room.id);
-      setChatMessages((prev) => [
-        ...prev.slice(-35),
-        {
+      currentRoomIdRef.current = room.id;
+      setTargetPosition(null);
+      setIsMoving(false);
+      setRoomTransitionAt(Date.now());
+      setRoomTransitionBanner(room.bannerText);
+      if (roomBannerTimerRef.current !== null) {
+        window.clearTimeout(roomBannerTimerRef.current);
+      }
+      roomBannerTimerRef.current = window.setTimeout(() => {
+        setRoomTransitionBanner(null);
+      }, 1700);
+
+      const portals = ROOM_PORTALS[room.templateId] ?? [];
+      const cached = getCachedMapBundle(room.templateId);
+      if (cached) {
+        setMapBundle(cached);
+        const startPos = resolveWorldCollisions(
+          spawnOverride ?? cached.config.spawn,
+          cached.config
+        );
+        setPlayerPosition(startPos);
+        setNearbyProp(findNearestInteractableProp(startPos, cached.config.props));
+        setNearbyPortal(findNearestPortal(startPos, portals));
+      } else {
+        const fallbackCfg = FALLBACK_ROOM_MAP_ZONES[room.templateId] ?? FALLBACK_MAP_ZONES;
+        const startPos = resolveWorldCollisions(spawnOverride ?? fallbackCfg.spawn, fallbackCfg);
+        setMapBundle({
+          roomId: room.id,
+          config: fallbackCfg,
+          backgroundImage: null,
+          propImages: new Map(),
+          stats: {
+            configLoaded: false,
+            backgroundLoaded: false,
+            propsLoaded: 0,
+            propsTotal: fallbackCfg.props.length,
+            usingFallback: true,
+          },
+        });
+        setPlayerPosition(startPos);
+        setNearbyProp(findNearestInteractableProp(startPos, fallbackCfg.props));
+        setNearbyPortal(findNearestPortal(startPos, portals));
+
+        void loadMapBundle(room.templateId).then((loaded) => {
+          if (currentRoomIdRef.current !== room.id) return;
+          setMapBundle(loaded);
+          const resolved = resolveWorldCollisions(
+            spawnOverride ?? loaded.config.spawn,
+            loaded.config
+          );
+          setPlayerPosition(resolved);
+          setNearbyProp(findNearestInteractableProp(resolved, loaded.config.props));
+          setNearbyPortal(findNearestPortal(resolved, ROOM_PORTALS[room.templateId] ?? []));
+        });
+      }
+
+      appendMessage({
           id: `msg_room_${Date.now()}`,
           senderId: 'system',
           senderName: 'ระบบห้อง',
@@ -465,14 +631,64 @@ export function App() {
           isSystem: true,
           isMock: true,
           roomId: room.id,
-        },
-      ]);
+      });
       realtimeRef.current?.broadcastRoomSwitch(playerProfile.nickname, room.id);
-      showPlayerSpeech(`เข้าห้อง ${room.shortName} แล้ว!`);
+      showPlayerSpeech(`มาที่ ${room.shortName} แล้ว!`);
       soundEffects.playSuccess();
       return { ok: true };
     },
     [playerProfile.nickname, showPlayerSpeech, unlockedRoomIds]
+  );
+
+  const isGpsVerifiedCampus = useMemo(() => {
+    if (!geoConsent.accepted || geoScanSource !== 'gps' || !geoCoords) return false;
+    const rad = (v: number) => (v * Math.PI) / 180;
+    const dLat = rad(geoCoords.latitude - NU_CAMPUS_CENTER.latitude);
+    const dLon = rad(geoCoords.longitude - NU_CAMPUS_CENTER.longitude);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(rad(NU_CAMPUS_CENTER.latitude)) *
+        Math.cos(rad(geoCoords.latitude)) *
+        Math.sin(dLon / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) <= 3000;
+  }, [geoConsent.accepted, geoCoords, geoScanSource]);
+
+  const handleCreateCustomRoom = useCallback(
+    (room: (typeof CAMPUS_ROOMS)[number]) => {
+      const nextRoom = { ...room, gpsVerifiedCampus: isGpsVerifiedCampus };
+      const updated = [...roomsRef.current.filter((r) => r.id !== nextRoom.id), nextRoom];
+      roomsRef.current = updated;
+      setRooms(updated);
+      if (nextRoom.isPrivate) {
+        setUnlockedRoomIds((prev) => (prev.includes(nextRoom.id) ? prev : [...prev, nextRoom.id]));
+      }
+      try {
+        localStorage.setItem(
+          'nu_connect_custom_rooms_v1',
+          JSON.stringify(updated.filter((r) => r.isCustom))
+        );
+      } catch {
+        /* storage unavailable */
+      }
+      setActiveModal(null);
+      const result = handleSwitchRoom(nextRoom.id, nextRoom.password);
+      if (!result.ok) setActiveModal('rooms');
+    },
+    [handleSwitchRoom, isGpsVerifiedCampus]
+  );
+
+  const handleTriggerPortal = useCallback(
+    (portal: MapPortalSpec) => {
+      const targetRoom = rooms.find((r) => r.id === portal.targetRoomId);
+      if (!targetRoom) return;
+      if (targetRoom.isPrivate && !unlockedRoomIds.includes(targetRoom.id)) {
+        soundEffects.playClick();
+        setActiveModal('rooms');
+        return;
+      }
+      handleSwitchRoom(portal.targetRoomId, undefined, portal.spawnPoint);
+    },
+    [handleSwitchRoom, unlockedRoomIds]
   );
 
   const handlePlayEmote = useCallback((clip: RigClipName) => {
@@ -529,9 +745,7 @@ export function App() {
         `@${npc.nickname} ${promptText}`,
         currentRoomId
       );
-      setChatMessages((prev) => [
-        ...prev.slice(-35),
-        {
+      appendMessage({
           id: `msg_npc_reply_${Date.now()}`,
           senderId: npc.id,
           senderName: `${npc.nickname} (${npc.faculty.replace('คณะ', '')})`,
@@ -539,8 +753,7 @@ export function App() {
           timestamp: Date.now(),
           isMock: true,
           roomId: currentRoomId,
-        },
-      ]);
+      });
     },
     [currentRoomId, playerProfile.nickname, spawnReaction]
   );
@@ -614,6 +827,8 @@ export function App() {
     currentRoomId,
     unlockedRoomIds,
     nearbyProp,
+    nearbyPortal,
+    currentRoomPortals,
     avatarBundle,
     rigBundle,
     showBones,
@@ -624,7 +839,14 @@ export function App() {
     chatMessages,
     activeReactions,
     unoState,
-    chessState,
+    geoConsent,
+    geoPermissionState,
+    geoCoords,
+    geoLastErrorCode,
+    geoIsScanning,
+    geoWatching,
+    geoRadiusMeters,
+    nearbyScanOutput,
     handleTeleport,
     handleSelectAvatarPreset,
     handleCompleteOnboarding,
@@ -632,6 +854,7 @@ export function App() {
     handleSwitchRoom,
     handlePlayEmote,
     handleSetMuted,
+    handleRevokeGeoConsent,
     spawnReaction,
   });
 
@@ -646,6 +869,8 @@ export function App() {
     currentRoomId,
     unlockedRoomIds,
     nearbyProp,
+    nearbyPortal,
+    currentRoomPortals,
     avatarBundle,
     rigBundle,
     showBones,
@@ -656,7 +881,14 @@ export function App() {
     chatMessages,
     activeReactions,
     unoState,
-    chessState,
+    geoConsent,
+    geoPermissionState,
+    geoCoords,
+    geoLastErrorCode,
+    geoIsScanning,
+    geoWatching,
+    geoRadiusMeters,
+    nearbyScanOutput,
     handleTeleport,
     handleSelectAvatarPreset,
     handleCompleteOnboarding,
@@ -664,6 +896,7 @@ export function App() {
     handleSwitchRoom,
     handlePlayEmote,
     handleSetMuted,
+    handleRevokeGeoConsent,
     spawnReaction,
   };
 
@@ -685,13 +918,14 @@ export function App() {
           playerProfile: { ...s.playerProfile, hobbies: [...s.playerProfile.hobbies] },
           nearbyPropId: s.nearbyProp?.id ?? null,
           nearbyInteractionType: s.nearbyProp?.interaction?.type ?? null,
+          nearbyPortalId: s.nearbyPortal?.id ?? null,
           avatarCatalogLoaded: s.avatarBundle !== null,
           mapAssetsLoaded: s.mapAssetsLoaded,
           mapAssetStats: { ...s.mapBundle.stats },
           claimedCouponIds: [...s.claimedCouponIds],
           blockedNpcIds: [...s.safetyRecord.blockedNpcIds],
           mutedNpcIds: [...s.safetyRecord.mutedNpcIds],
-          chatCount: s.chatMessages.length,
+          chatCount: s.chatMessages.filter(message => message.roomId === s.currentRoomId).length,
         };
       },
       teleportTo: (x, y) => qaStateRef.current.handleTeleport(x, y),
@@ -709,7 +943,7 @@ export function App() {
       getRoomsState: () => ({
         currentRoomId: qaStateRef.current.currentRoomId,
         unlockedRoomIds: [...qaStateRef.current.unlockedRoomIds],
-        rooms: CAMPUS_ROOMS,
+        rooms: roomsRef.current,
       }),
       switchRoom: (roomId, password) => qaStateRef.current.handleSwitchRoom(roomId, password),
       openNpcProfile: (npcId) => {
@@ -719,7 +953,51 @@ export function App() {
         setActiveModal('npc_profile');
         return true;
       },
-      getChessState: () => qaStateRef.current.chessState,
+      getMapState: () => {
+        const s = qaStateRef.current;
+        return {
+          currentRoomId: s.currentRoomId,
+          mapBackground: s.mapBundle.config.background,
+          propCount: s.mapBundle.config.props.length,
+          portalCount: s.currentRoomPortals.length,
+          nearbyPortalId: s.nearbyPortal?.id ?? null,
+        };
+      },
+      openWorldMap: () => setActiveModal('rooms'),
+      getCampusZones: () => NU_CAMPUS_ZONES,
+      createCustomRoom: (payload) => { const zone=NU_CAMPUS_ZONES.find(z=>z.id===payload.zoneId); if(!zone)return false; handleCreateCustomRoom({...payload,id:payload.id||`custom_room_${Date.now()}`,isCustom:true,worldMapPos:zone.pinPos}); return true; },
+      setPlayerMoodTag: (tag) => setPlayerMoodTag(tag),
+      getPlayerMoodTag: () => playerMoodTagRef.current,
+      travelToRoom: (roomId, password) => qaStateRef.current.handleSwitchRoom(roomId, password),
+      openNearbyScan: () => setActiveModal('nearby_scan'),
+      getGeoState: () => {
+        const s = qaStateRef.current;
+        return {
+          consent: { ...s.geoConsent },
+          permissionState: s.geoPermissionState,
+          coords: s.geoCoords ? { ...s.geoCoords } : null,
+          lastErrorCode: s.geoLastErrorCode,
+          isScanning: s.geoIsScanning,
+          watching: s.geoWatching,
+          radiusMeters: s.geoRadiusMeters,
+          scannedCount: s.nearbyScanOutput.people.length,
+        };
+      },
+      revokeGeoConsent: () => qaStateRef.current.handleRevokeGeoConsent(),
+      getRoomRecommendations: (tags) => {
+        const s = qaStateRef.current;
+        const targetTags = tags ?? s.playerProfile.hobbies;
+        return rankRoomsByInterests(roomsRef.current, targetTags, s.playerProfile.todayGoal).map(
+          (item) => ({
+            roomId: item.room.id,
+            shortName: item.room.shortName,
+            matchPercent: item.matchPercent,
+            matchedTags: item.matchedTags,
+            matchesFilter: item.matchesFilter,
+            isTopMatch: item.isTopMatch,
+          })
+        );
+      },
       getRigStatus: () => {
         const s = qaStateRef.current;
         const manifest = s.rigBundle?.manifest;
@@ -762,8 +1040,11 @@ export function App() {
         rigBundle={rigBundle}
         playerConfig={playerConfig}
         playerProfile={playerProfile}
+        playerMoodTag={playerMoodTag}
         currentRoom={currentRoom}
         playerPosition={playerPosition}
+        remotePlayers={remotePlayers}
+        remoteBubbles={remoteBubbles}
         targetPosition={targetPosition}
         npcs={MOCK_NPCS}
         blockedNpcIds={safetyRecord.blockedNpcIds}
@@ -773,28 +1054,47 @@ export function App() {
         playerEmote={playerEmote}
         npcEmotes={npcEmotes}
         activeReactions={activeReactions}
+        roomPortals={currentRoomPortals}
+        roomTransitionAt={roomTransitionAt}
         showBones={showBones}
         dpadVectorRef={dpadVectorRef}
         modalOpen={isAnyOverlayOpen}
         onPositionCommit={handlePositionCommit}
         onNearbyPropChange={setNearbyProp}
+        onNearbyPortalChange={setNearbyPortal}
         onSetTargetPosition={setTargetPosition}
         onInteractProp={handleInteractProp}
+        onTriggerPortal={handleTriggerPortal}
         onSelectNpc={handleSelectNpc}
         onPlayerClipChange={handlePlayerClipChange}
         onCancelEmote={handleCancelEmote}
       />
 
+      {roomTransitionBanner && !isAnyOverlayOpen && (
+        <div className="pointer-events-none fixed top-20 left-1/2 z-30 -translate-x-1/2 rounded-full border border-orange-200 bg-white/95 px-4 py-1.5 text-xs font-extrabold text-slate-900 shadow-lg">
+          🗺️ {roomTransitionBanner}
+        </div>
+      )}
+
       <PlazaHud
         playerProfile={playerProfile}
+        playerMoodTag={playerMoodTag}
+        onSetPlayerMoodTag={setPlayerMoodTag}
         currentRoom={currentRoom}
-        chatMessages={chatMessages}
+        mapConfig={mapBundle.config}
+        roomPortals={currentRoomPortals}
+        npcs={MOCK_NPCS}
+        blockedNpcIds={safetyRecord.blockedNpcIds}
+        playerPosition={playerPosition}
+        chatMessages={chatMessages.filter(message => message.roomId === currentRoomId)}
         nearbyProp={nearbyProp}
+        nearbyPortal={nearbyPortal}
         dpadVectorRef={dpadVectorRef}
         claimedCouponsCount={claimedCouponIds.length}
         audioMuted={audioMuted}
         onOpenModal={handleOpenModal}
         onInteractProp={handleInteractProp}
+        onTriggerPortal={handleTriggerPortal}
         onSendChat={handleSendChat}
         onPlayEmote={handlePlayEmote}
         onTriggerReaction={handleTriggerReaction}
@@ -819,12 +1119,12 @@ export function App() {
           playerProfile={playerProfile}
           onQuickInteract={handleNpcQuickInteract}
           onWalkToSpot={(pos, announce) => {
-            handleTeleport(pos.x, pos.y);
+            const roomPos = selectedNpc.roomPositions?.[currentRoom.templateId] ?? pos;
+            handleTeleport(roomPos.x, roomPos.y);
             setActiveModal(null);
             showPlayerSpeech(announce);
           }}
           onOpenUno={() => setActiveModal('uno')}
-          onOpenChess={() => setActiveModal('chess')}
           onOpenSafety={(npc) => {
             setSafetyTargetNpc(npc);
             setActiveModal('safety');
@@ -835,13 +1135,15 @@ export function App() {
 
       {activeModal === 'rooms' && (
         <RoomSwitcherModal
-          rooms={CAMPUS_ROOMS}
-          currentRoomId={currentRoomId}
+          rooms={rooms}
+          currentRoom={currentRoom}
           unlockedRoomIds={unlockedRoomIds}
+          playerProfile={playerProfile}
+          gpsVerifiedCampus={isGpsVerifiedCampus}
           onSwitchRoom={handleSwitchRoom}
-          onOpenChess={() => setActiveModal('chess')}
           onOpenUno={() => setActiveModal('uno')}
           onClose={handleCloseModal}
+          onCreateRoom={handleCreateCustomRoom}
         />
       )}
 
@@ -860,33 +1162,97 @@ export function App() {
 
       {activeModal === 'quick_match' && (
         <QuickMatchModal
+          blockedIds={safetyRecord.blockedNpcIds}
           playerProfile={playerProfile}
           catalog={avatarBundle?.catalog ?? null}
+          rooms={rooms}
           onTeleportAndClose={(point, announce) => {
             handleTeleport(point.x, point.y);
             setActiveModal(null);
             showPlayerSpeech(announce);
           }}
+          onTravelToRoom={(roomId) => {
+            const room = rooms.find((r) => r.id === roomId);
+            if (room?.isPrivate && !unlockedRoomIds.includes(room.id)) {
+              setActiveModal('rooms');
+              return;
+            }
+            handleSwitchRoom(roomId);
+            setActiveModal(null);
+          }}
           onOpenUno={() => setActiveModal('uno')}
-          onOpenChess={() => setActiveModal('chess')}
           onClose={handleCloseModal}
         />
       )}
+
+      {activeModal === 'nearby_scan' && (
+        <NearbyScanModal
+          consent={
+            demoCampusActive
+              ? {
+                  accepted: true,
+                  consentLocationTemp: false,
+                  consentPublicSafety: true,
+                  mode: 'demo_campus',
+                  updatedAt: Date.now(),
+                }
+              : geoConsent
+          }
+          permissionState={geoPermissionState}
+          scanSource={geoScanSource}
+          coords={geoCoords}
+          lastErrorCode={geoLastErrorCode}
+          isScanning={geoIsScanning}
+          watching={geoWatching}
+          radiusMeters={geoRadiusMeters}
+          onlyMatchingInterests={geoOnlyMatching}
+          distanceFromCampusKm={nearbyScanOutput.distanceFromCampusKm}
+          scannedPeople={nearbyScanOutput.people}
+          catalog={avatarBundle?.catalog ?? null}
+          playerProfile={playerProfile}
+          onAcceptGpsConsent={handleAcceptGpsConsent}
+          onUseDemoCampus={handleUseDemoCampus}
+          onRevokeConsent={handleRevokeGeoConsent}
+          onRescan={(lowPower) => {
+            void performGpsScan(Boolean(lowPower));
+          }}
+          onToggleWatch={handleToggleGeoWatch}
+          onChangeRadius={setGeoRadiusMeters}
+          onToggleOnlyMatching={() => setGeoOnlyMatching((prev) => !prev)}
+          onOpenNpcProfile={(npc) => {
+            setSelectedNpc(npc);
+            setActiveModal('npc_profile');
+          }}
+          onTravelToRoom={(roomId) => {
+            const room = rooms.find((r) => r.id === roomId);
+            if (room?.isPrivate && !unlockedRoomIds.includes(room.id)) {
+              setActiveModal('rooms');
+              return;
+            }
+            handleSwitchRoom(roomId);
+            setActiveModal(null);
+          }}
+          onWaveAndClose={(npc) => {
+            setActiveModal(null);
+            handlePlayEmote('wave');
+            spawnReaction('👋', 'player', true, true);
+            showPlayerSpeech(`โบกมือทัก ${npc.nickname} ที่อยู่ใกล้ๆ 👋`);
+          }}
+          onClose={handleCloseModal}
+        />
+      )}
+
+      <Suspense fallback={<p role="status" className="fixed inset-x-0 top-20 z-40 bg-white p-4 text-center">กำลังโหลด…</p>}>
+        {activeModal === 'games' && <GameHub onClose={handleCloseModal} onHost={() => setActiveModal('live')} />}
+        {activeModal === 'activities' && <ActivityHub profile={playerProfile} blockedIds={safetyRecord.blockedNpcIds} onClose={handleCloseModal} />}
+        {activeModal === 'live' && <Online profile={playerProfile} blockedIds={safetyRecord.blockedNpcIds} onClose={handleCloseModal} />}
+      </Suspense>
+      {activeModal === 'discovery_profile' && <DiscoveryProfileModal value={playerProfile.discovery} onSave={saveDiscoveryPreferences} onClose={handleCloseModal} />}
 
       {activeModal === 'uno' && (
         <UnoPartyModal
           unoState={unoState}
           setUnoState={setUnoState}
-          onClose={handleCloseModal}
-        />
-      )}
-
-      {activeModal === 'chess' && (
-        <ChessModal
-          chessState={chessState}
-          setChessState={setChessState}
-          chessHistory={chessHistory}
-          setChessHistory={setChessHistory}
           onClose={handleCloseModal}
         />
       )}

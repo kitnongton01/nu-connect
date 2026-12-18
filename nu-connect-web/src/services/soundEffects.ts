@@ -204,17 +204,24 @@ class SoundEffectsService {
     ]);
   }
 
-  public playChessMove(isCapture = false): void {
-    if (isCapture) {
-      this.scheduleTone('chess_capture', [
-        { freq: 290, endFreq: 135, delay: 0, dur: 0.085, type: 'triangle', gain: 0.075 },
-        { freq: 460, endFreq: 220, delay: 0.03, dur: 0.06, type: 'sine', gain: 0.04 },
-      ]);
-    } else {
-      this.scheduleTone('chess_move', [
-        { freq: 240, endFreq: 130, delay: 0, dur: 0.07, type: 'triangle', gain: 0.065 },
-      ]);
-    }
+  public playDraw(): void {
+    this.scheduleTone('uno_draw', [
+      { freq: 310, endFreq: 490, delay: 0, dur: 0.07, type: 'triangle', gain: 0.045 },
+    ]);
+  }
+
+  public playCardSpecial(): void {
+    this.scheduleTone('uno_special', [
+      { freq: 440, delay: 0, dur: 0.07, type: 'triangle', gain: 0.06 },
+      { freq: 660, delay: 0.05, dur: 0.09, type: 'sine', gain: 0.06 },
+    ]);
+  }
+
+  public playUnoShout(): void {
+    this.scheduleTone('uno_shout', [
+      { freq: 587.33, delay: 0, dur: 0.09, type: 'triangle', gain: 0.07 },
+      { freq: 880, delay: 0.07, dur: 0.16, type: 'sine', gain: 0.075 },
+    ]);
   }
 
   public playChat(): void {

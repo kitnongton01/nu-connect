@@ -1,0 +1,99 @@
+{
+  "world": {
+    "width": 1600,
+    "height": 1000
+  },
+  "background": "map_boardgame_bg.png",
+  "spawn": {
+    "x": 800,
+    "y": 830
+  },
+  "walkBounds": {
+    "minX": 140,
+    "maxX": 1460,
+    "minY": 320,
+    "maxY": 900
+  },
+  "props": [
+    {
+      "id": "club_shelf_left",
+      "file": "prop_club_game_shelf.png",
+      "width": 260,
+      "height": 250,
+      "x": 340,
+      "y": 465,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.84
+      },
+      "collision": {
+        "rx": 86,
+        "ry": 36
+      },
+      "interaction": null
+    },
+    {
+      "id": "club_uno_arena",
+      "file": "prop_club_uno_arena.png",
+      "width": 340,
+      "height": 250,
+      "x": 800,
+      "y": 555,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      },
+      "collision": {
+        "rx": 108,
+        "ry": 48
+      },
+      "interaction": {
+        "type": "uno",
+        "label": "เปิดโต๊ะแข่ง UNO Party!",
+        "radius": 170
+      }
+    },
+    {
+      "id": "club_sofa_right",
+      "file": "prop_club_sofa.png",
+      "width": 280,
+      "height": 210,
+      "x": 1230,
+      "y": 520,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "collision": {
+        "rx": 92,
+        "ry": 40
+      },
+      "interaction": {
+        "type": "quick_match",
+        "label": "หาตี้ตั้งวง UNO 4 คน",
+        "radius": 160
+      }
+    },
+    {
+      "id": "club_snack_bar",
+      "file": "prop_club_snack_bar.png",
+      "width": 250,
+      "height": 220,
+      "x": 390,
+      "y": 740,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.82
+      },
+      "collision": {
+        "rx": 78,
+        "ry": 38
+      },
+      "interaction": {
+        "type": "cafe_coupon",
+        "label": "รับคูปองเครื่องดื่มท่าโพธิ์",
+        "radius": 150
+      }
+    }
+  ]
+}

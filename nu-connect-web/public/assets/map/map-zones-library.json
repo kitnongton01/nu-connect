@@ -1,0 +1,116 @@
+{
+  "world": {
+    "width": 1600,
+    "height": 1000
+  },
+  "background": "map_library_bg.png",
+  "spawn": {
+    "x": 800,
+    "y": 820
+  },
+  "walkBounds": {
+    "minX": 140,
+    "maxX": 1460,
+    "minY": 320,
+    "maxY": 900
+  },
+  "props": [
+    {
+      "id": "bookshelf_left",
+      "file": "prop_lib_bookshelf.png",
+      "width": 260,
+      "height": 250,
+      "x": 340,
+      "y": 455,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.84
+      },
+      "collision": {
+        "rx": 88,
+        "ry": 36
+      },
+      "interaction": null
+    },
+    {
+      "id": "bookshelf_right",
+      "file": "prop_lib_bookshelf.png",
+      "width": 260,
+      "height": 250,
+      "x": 1260,
+      "y": 455,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.84
+      },
+      "collision": {
+        "rx": 88,
+        "ry": 36
+      },
+      "interaction": null
+    },
+    {
+      "id": "lib_study_table",
+      "file": "prop_lib_study_table.png",
+      "width": 320,
+      "height": 220,
+      "x": 800,
+      "y": 560,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.78
+      },
+      "collision": {
+        "rx": 105,
+        "ry": 44
+      },
+      "interaction": {
+        "type": "quick_match",
+        "label": "จับคู่ติวหนังสือในหอสมุด",
+        "radius": 165
+      }
+    },
+    {
+      "id": "lib_reading_nook",
+      "file": "prop_lib_reading_nook.png",
+      "width": 250,
+      "height": 210,
+      "x": 420,
+      "y": 720,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "collision": {
+        "rx": 76,
+        "ry": 38
+      },
+      "interaction": {
+        "type": "uno",
+        "label": "พักสมองเล่น UNO เบาๆ",
+        "radius": 145
+      }
+    },
+    {
+      "id": "lib_info_desk",
+      "file": "prop_lib_info_desk.png",
+      "width": 260,
+      "height": 210,
+      "x": 1200,
+      "y": 725,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.82
+      },
+      "collision": {
+        "rx": 82,
+        "ry": 38
+      },
+      "interaction": {
+        "type": "cafe_coupon",
+        "label": "ดูคูปองร้านกาแฟใกล้มอ",
+        "radius": 150
+      }
+    }
+  ]
+}
